@@ -21,7 +21,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: "Logo Covers on Library Cards",
     subtitle: "Each card opens on a calm grey cover with the product's logo; hover to see the screenshot",
     bullets: [
-      { lead: "One look", text: "Each Library card now opens on a grey cover of grainy glass, with a soft light from the top-left and the product's official logo on a white tile. Faint, blurred grey shapes of that week's screenshot show through." },
+      { lead: "One look", text: "Each Library card now opens on a cover of dark reeded glass, finely ribbed with soft, uneven light, and the product's official logo on a white tile. Faint, blurred grey shapes of that week's screenshot show through." },
       { lead: "The screenshot", text: "Hover a card, or move to it with the keyboard, and the cover fades to the sharp, full-colour screenshot with its week in the top-left corner. With reduced motion turned on, it swaps straight away." },
       { lead: "On phones and tablets", text: "Tap the small UI button in the top-right corner of a cover to see the screenshot. Tapping anywhere else on the card still opens the product's page." },
       { lead: "Trademarks", text: "The footer now notes that product names and logos belong to their owners, and that the site is not affiliated with or endorsed by them." },

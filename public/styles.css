@@ -17,6 +17,7 @@
      ("where you are", not a selection). */
   /* Library card covers: the frosted base and glass gradient (public/app.js card()). */
   --cover-grey:var(--ink-fill);
+  --cover-rib:3px; /* reeded glass: one rib's width */
   --selected-bg:var(--ink-fill);
   --selected-fg:var(--ink-fill-fg);
   /* Segmented toggles (.viewtoggle, .vt-btn) and the Compare week dropdown (.an-wp-btn) read these, so the Compare
@@ -444,24 +445,34 @@ main{max-width:var(--maxw);margin:0 auto;padding:0 var(--page-gap) 64px}
 }
 .shot{position:relative;aspect-ratio:16/10;background:var(--cf-bg-300);border-bottom:1px solid var(--cf-border)}
 .shot img{width:100%;height:100%;object-fit:cover;object-position:top center}
-/* Card covers. At rest: grainy grey glass. The week's desktop screenshot as a 64px greyscale thumbnail, blurred and
-   barely visible on --cover-grey; above it a glass layer (a soft top-left highlight, a slight darkening downwards)
-   with a fine monochrome grain; then the product's logo on a white tile. CSS only: the grain is an inline SVG.
-   Hover, keyboard focus in the card, or the UI toggle on touch screens fade frost, glass, grain and logo out together
-   to the sharp screenshot (.cover-ui, always in the DOM) with a "Week of" label. */
+/* Card covers. At rest: dark reeded glass. The week's desktop screenshot as a 64px greyscale thumbnail, blurred and
+   barely visible on --cover-grey (brightness .55, so light and dark products give the same dark grey); above it a
+   glass layer of fine vertical ribs (--cover-rib) with a dark vignette, uneven light pools (::before) and a fine
+   monochrome grain (::after); then the product's logo on a white tile. CSS only: the grain is an inline SVG.
+   Hover, keyboard focus in the card, or the UI toggle on touch screens fade frost, glass, light, grain and logo out
+   together to the sharp screenshot (.cover-ui, always in the DOM) with a "Week of" label. */
 .shot.cover{background:var(--cover-grey);overflow:hidden}
 .cover > *{position:absolute}
 /* The 48px bleed keeps the blur's transparent fringe outside the card. */
 .cover .cover-frost{inset:-48px;width:calc(100% + 96px);height:calc(100% + 96px);object-fit:cover;object-position:top center;
-  filter:grayscale(1) contrast(.85) brightness(1.1) blur(18px);opacity:.5}
+  filter:grayscale(1) contrast(.85) brightness(.55) blur(18px);opacity:.5}
+/* Ribs: one dark edge, a thin highlight and a soft fall-off per rib; the stops scale with --cover-rib. */
 .cover-glass{inset:0;
   background:
-    radial-gradient(120% 70% at 30% -10%,rgba(255,255,255,.30),rgba(255,255,255,.10) 45%,rgba(255,255,255,0) 70%),
-    linear-gradient(172deg,rgba(255,255,255,.06) 0%,rgba(0,0,0,0) 40%,rgba(0,0,0,.30) 100%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
-/* Grain: greyscale fractal noise in a 160px tile, overlaid. Being the glass's own ::after, it fades with the glass;
-   at rest the glass is fully opaque, so overlay blends with the frost and base beneath. */
-.cover-glass::after{content:"";position:absolute;inset:0;opacity:.22;mix-blend-mode:overlay;pointer-events:none;
+    repeating-linear-gradient(90deg,rgba(0,0,0,.26) 0px,rgba(255,255,255,.07) calc(var(--cover-rib) / 3),rgba(255,255,255,.02) calc(var(--cover-rib) * 2 / 3),rgba(0,0,0,.20) var(--cover-rib)),
+    radial-gradient(140% 120% at 50% 45%,rgba(0,0,0,0) 60%,rgba(0,0,0,.28) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 0 0 1px rgba(255,255,255,.03)}
+/* Light pools: uneven, soft patches of light behind the ribs' sheen. The cover clips them. */
+.cover-glass::before{content:"";position:absolute;left:-35%;top:-75%;width:130%;height:130%;pointer-events:none;
+  transform:rotate(-10deg);filter:blur(18px);
+  background:
+    radial-gradient(30% 22% at 34% 62%,rgba(255,255,255,.20),transparent),
+    radial-gradient(26% 18% at 62% 78%,rgba(255,255,255,.14),transparent),
+    radial-gradient(34% 16% at 52% 96%,rgba(255,255,255,.10),transparent),
+    radial-gradient(22% 30% at 86% 84%,rgba(255,255,255,.12),transparent)}
+/* Grain: greyscale fractal noise in a 160px tile on its own layer, overlaid. As the glass's ::after it fades with the
+   glass; at rest the glass is fully opaque, so overlay blends with everything beneath. */
+.cover-glass::after{content:"";position:absolute;inset:0;opacity:.35;mix-blend-mode:overlay;pointer-events:none;
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/160px 160px repeat}
 .cover-logo{left:50%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;display:grid;place-items:center;
   background:#fff;border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,.25),0 10px 24px -6px rgba(0,0,0,.45)}

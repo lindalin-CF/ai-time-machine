@@ -37,18 +37,27 @@ describe('card cover assets and tokens', () => {
     }
   });
 
-  it('the cover base is --cover-grey (the ink fill) under a grainy glass layer', () => {
+  it('the cover base is --cover-grey (the ink fill) under dark reeded glass', () => {
     expect(STYLES).toContain('--cover-grey:var(--ink-fill);');
     expect(STYLES).toMatch(/\.shot\.cover\{background:var\(--cover-grey\)/);
-    expect(STYLES).toContain('radial-gradient(120% 70% at 30% -10%,rgba(255,255,255,.30),rgba(255,255,255,.10) 45%,rgba(255,255,255,0) 70%)');
-    expect(STYLES).toContain('linear-gradient(172deg,rgba(255,255,255,.06) 0%,rgba(0,0,0,0) 40%,rgba(0,0,0,.30) 100%)');
-    expect(STYLES).toContain('box-shadow:inset 0 1px 0 rgba(255,255,255,.08)');
-    expect(STYLES).toMatch(/filter:grayscale\(1\) contrast\(\.85\) brightness\(1\.1\) blur\(18px\);opacity:\.5/);
-    // Grain: CSS only, an inline SVG noise tile on the glass's ::after.
+    // Reeded glass: ribs sized by --cover-rib, a dark vignette, light pools (::before), grain (::after).
+    expect(STYLES).toContain('--cover-rib:3px;');
+    const glass = STYLES.match(/\.cover-glass\{[^}]*\}/)![0];
+    expect(glass).toContain('repeating-linear-gradient(90deg,rgba(0,0,0,.26) 0px,rgba(255,255,255,.07) calc(var(--cover-rib) / 3),rgba(255,255,255,.02) calc(var(--cover-rib) * 2 / 3),rgba(0,0,0,.20) var(--cover-rib))');
+    expect(glass).toContain('radial-gradient(140% 120% at 50% 45%,rgba(0,0,0,0) 60%,rgba(0,0,0,.28) 100%)');
+    expect(glass).toContain('box-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 0 0 1px rgba(255,255,255,.03)');
+    const pools = STYLES.match(/\.cover-glass::before\{[^}]*\}/)![0];
+    expect(pools).toContain('left:-35%;top:-75%;width:130%;height:130%');
+    expect(pools).toContain('transform:rotate(-10deg);filter:blur(18px)');
+    expect(pools.match(/radial-gradient\(/g)).toHaveLength(4);
+    expect(STYLES).toMatch(/filter:grayscale\(1\) contrast\(\.85\) brightness\(\.55\) blur\(18px\);opacity:\.5/);
     const grain = STYLES.match(/\.cover-glass::after\{[^}]*\}/)![0];
-    expect(grain).toContain('opacity:.22;mix-blend-mode:overlay');
+    expect(grain).toContain('opacity:.35;mix-blend-mode:overlay');
     expect(grain).toMatch(/feTurbulence type='fractalNoise' baseFrequency='\.95' numOctaves='3'/);
     expect(grain).toContain('160px 160px');
+    // No image assets: every url() in the cover CSS is an inline data: URI.
+    const block = STYLES.slice(STYLES.indexOf('/* Card covers.'), STYLES.indexOf('.cover-logo{'));
+    for (const u of block.match(/url\(([^)]*)\)/g) ?? []) expect(u).toMatch(/^url\("data:|^url\(%23/);
   });
 
   it('the frost is a 64px Image Transformations thumbnail of the desktop screenshot', () => {
