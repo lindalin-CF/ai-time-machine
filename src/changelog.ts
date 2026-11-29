@@ -21,7 +21,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: "A Still, Simple Hero on Phones",
     subtitle: "On phones the banner shows just the title and the line under it, with nothing moving",
     bullets: [
-      { lead: "Title and sub only", text: "On phones the dark banner now holds only the title and its subtitle, with even room around them. The Screenshots, Portals and Weeks numbers are left out there." },
+      { lead: "Title and sub only", text: "On phones the dark banner keeps its size but now holds only the title and its subtitle, centred in it. The Screenshots, Portals and Weeks numbers are left out there." },
       { lead: "No timeline", text: "The strip of weekly wireframes isn't shown on phones, and phones never build or run it. Tablets and desktops keep it." },
       { lead: "Nothing moves", text: "On phones the title and subtitle appear in place: no rising title, no word-by-word wave and no keyword tags." },
     ],

@@ -411,10 +411,11 @@ describe('hero layout: page gaps, vertical balance and the loop seam (browser)',
     await page.context().close();
   });
 
-  // Phones: the title and the sub only, still. No stats, no strip; the panel hugs the copy with about 28px of room
-  // around its ink (the title's cap tops, the sub's last line of text, the title's left edge), so the pair is centred.
+  // Phones: the title and the sub only, still. No stats, no strip. The panel keeps the height it had with them (421px
+  // at 360px wide, 417px at 390, 437px at 430, measured before they went), and the pair is centred in it by its ink
+  // (the title's cap tops, the sub's last line of text), at least 28px from every edge.
   // No title rise, word wave, annotations or moving grain, even without reduced motion.
-  it.each([[360, 740], [390, 844], [430, 932]])('at %ix%ipx the phone hero is the title and sub, still, with even room around them', async (width, height) => {
+  it.each([[360, 740, 421], [390, 844, 417], [430, 932, 437]])('at %ix%ipx the phone hero is the title and sub, still, centred in a %ipx-high banner', async (width, height, before) => {
     const page = await openSite(browser, '', { timeline: TIMELINE, width, height, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });
     await page.waitForSelector('#grid > *');
     await page.evaluate(() => document.fonts.ready);
@@ -430,15 +431,16 @@ describe('hero layout: page gaps, vertical balance and the loop seam (browser)',
       cx.font = fontOf(document.querySelector('.hero-sub')!);
       const subInk = b('.sub-base').bottom + cx.measureText('for your next design.').actualBoundingBoxDescent;
       const hero = [...document.querySelectorAll('.hero *')];
-      return { top: capTop - p.top, bottom: p.bottom - subInk, left: b('.hero-title').left - p.left, right: p.right - b('.hero-sub').right,
+      return { height: p.height, top: capTop - p.top, bottom: p.bottom - subInk, left: b('.hero-title').left - p.left, right: p.right - b('.hero-sub').right,
         stats: getComputedStyle(document.querySelector('.stats')!).display, strip: document.querySelectorAll('.hero .tl-frame').length,
         moving: document.getAnimations().filter((a) => hero.includes((a.effect as KeyframeEffect).target as Element)).map((a) => (a as CSSAnimation).animationName),
         lineTransform: getComputedStyle(document.querySelector('.title-line')!).transform,
         tags: [...document.querySelectorAll('.hero-sub .ann')].every((a) => getComputedStyle(a).display === 'none'),
         annot: document.querySelector('.hero-sub')!.classList.contains('annot'), overflow: document.documentElement.scrollWidth > innerWidth };
     });
-    expect(Math.abs(r.top - 28)).toBeLessThanOrEqual(1.5);
-    expect(Math.abs(r.bottom - 28)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(r.height - before)).toBeLessThanOrEqual(12);
+    expect(Math.abs(r.top - r.bottom)).toBeLessThanOrEqual(1.5);
+    expect(r.top).toBeGreaterThanOrEqual(28);
     expect(r.left).toBeCloseTo(28, 0);
     expect(r.right).toBeGreaterThanOrEqual(28);
     expect(r.stats).toBe('none');

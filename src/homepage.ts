@@ -1,5 +1,5 @@
 import type { Env } from "./types";
-import { statsPayload, capturesPayload, cached } from "./api";
+import { statsPayload, capturesPayload, cached, weekLabel } from "./api";
 import { latestWeek, listWeeks, notHeld } from "./db";
 import { weekDigests } from "./weeks";
 import { wireframe, timelineSlotHtml, TIMELINE_SLOT, type HeroTimeline, type TimelineFrame } from "./wireframe";
@@ -53,7 +53,8 @@ export function homepageJsonLd(coverage: Coverage, products: { slug: string; por
  * (the cards link to the same pages), so visitors with JavaScript see no change.
  */
 export function renderHomepage(html: string, stats: Stats, latest: Captures, coverage: Coverage = null, timeline: HeroTimeline | null = null): string {
-  const heading = latest ? latest.label : "No captures yet";
+  // Built from the week's date, as public/app.js does, so the heading never shows a raw date.
+  const heading = latest ? (latest.week && /^\d{4}-\d{2}-\d{2}$/.test(latest.week) ? weekLabel(latest.week) : latest.label) : "No captures yet";
   const items = (latest?.captures ?? [])
     .map((c) => `\n        <li><a href="/portals/${esc(c.slug)}">${esc(c.portal)}</a> <span>${esc(c.company)}</span></li>`)
     .join("");

@@ -20,18 +20,25 @@ const cap = (slug: string, portal: string, week = WEEKS[0], metrics: unknown = n
 const API: Record<string, unknown> = {
   '/api/stats': { screenshots: 2, portals: 2, weeks: 1 },
   '/api/portals': { portals: [{ slug: 'chatgpt', name: 'ChatGPT', brand: '#10a37f' }, { slug: 'claude', name: 'Claude', brand: '#d97757' }] },
-  '/api/weeks': { weeks: WEEKS.map((week) => ({ week, label: `Week of ${week}` })) },
+  '/api/weeks': { weeks: WEEKS.map((week) => ({ week, label: weekLabel(week) })) },
 };
 type Portal = { slug: string; name: string; brand: string };
+/** "Week of Sep 28, 2026", as the Worker labels weeks (src/api.ts weekLabel). */
+function weekLabel(week: string) {
+  const d = new Date(`${week}T00:00:00Z`);
+  return `Week of ${d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' })} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+}
 /** The page with its stats filled in, like src/homepage.ts renderHomepage. */
 const withStats = (html: string, stats: Stats) =>
   html.replace(/(<dd data-stat="(screenshots|portals|weeks)">)–(<\/dd>)/g, (_, open: string, key: keyof Stats, close: string) => `${open}${stats[key]}${close}`);
 const PORTALS: Portal[] = [{ slug: 'chatgpt', name: 'ChatGPT', brand: '#10a37f' }, { slug: 'claude', name: 'Claude', brand: '#d97757' }];
 const captures = (week: string, portals: Portal[], metrics: Record<string, unknown>, statuses: Record<string, string>) =>
-  ({ week, label: `Week of ${week}`, captures: portals.map((p) => cap(p.slug, p.name, week, metrics[`${p.slug}@${week}`] ?? null, statuses[`${p.slug}@${week}`] ?? 'ok')) });
+  ({ week, label: weekLabel(week), captures: portals.map((p) => cap(p.slug, p.name, week, metrics[`${p.slug}@${week}`] ?? null, statuses[`${p.slug}@${week}`] ?? 'ok')) });
 
 type SiteOpts = { width?: number; height?: number; hasTouch?: boolean; isMobile?: boolean; deviceScaleFactor?: number; timeline?: string; javaScriptEnabled?: boolean; reducedMotion?: 'reduce' | 'no-preference'; clipboard?: boolean; storage?: Record<string, string>; initScript?: string; shotShaped?: boolean; shotPng?: Buffer; weeks?: string[]; clock?: boolean; pages?: Record<string, string>;
-  portals?: Portal[]; metrics?: Record<string, unknown>; statuses?: Record<string, string>; stats?: Stats; statsDelay?: number };
+  portals?: Portal[]; metrics?: Record<string, unknown>; statuses?: Record<string, string>; stats?: Stats; statsDelay?: number;
+  /** Products whose captures have no screenshot (image null); products whose /img/ screenshots answer 404. */
+  noImage?: string[]; brokenImages?: string[] };
 type Stats = { screenshots: number; portals: number; weeks: number };
 
 /** The homepage at `hash` ("" for the gallery), loaded. `storage` is put in localStorage and `initScript` runs before the page does;
@@ -57,11 +64,16 @@ export async function openSite(browser: Browser, hash: string, opts: SiteOpts = 
       return route.fulfill({ json: opts.stats ?? API['/api/stats'] });
     }
     if (opts.pages?.[url.pathname]) return route.fulfill({ contentType: 'text/html', body: opts.pages[url.pathname] });
-    if (url.pathname === '/api/captures') return route.fulfill({ json: captures(url.searchParams.get('week') || WEEKS[0], opts.portals ?? PORTALS, opts.metrics ?? {}, opts.statuses ?? {}) });
+    if (url.pathname === '/api/captures') {
+      const data = captures(url.searchParams.get('week') || WEEKS[0], opts.portals ?? PORTALS, opts.metrics ?? {}, opts.statuses ?? {});
+      for (const c of data.captures) if (opts.noImage?.includes(c.slug)) Object.assign(c, { image: null, imageMobile: null, hasMobile: false });
+      return route.fulfill({ json: data });
+    }
     if (url.pathname === '/api/portals' && opts.portals) return route.fulfill({ json: { portals: opts.portals } });
-    if (url.pathname === '/api/weeks' && opts.weeks) return route.fulfill({ json: { weeks: opts.weeks.map((week) => ({ week, label: `Week of ${week}` })) } });
+    if (url.pathname === '/api/weeks' && opts.weeks) return route.fulfill({ json: { weeks: opts.weeks.map((week) => ({ week, label: weekLabel(week) })) } });
     if (API[url.pathname]) return route.fulfill({ json: API[url.pathname] });
     if (url.pathname === '/timeline-hero.js' && !opts.timeline) return route.fulfill({ contentType: 'text/javascript', body: '' });
+    if (url.pathname.startsWith('/img/') && opts.brokenImages?.some((slug) => url.pathname.includes(`/${slug}.`))) return route.fulfill({ status: 404, body: 'not found' });
     if (url.pathname.startsWith('/img/')) return route.fulfill({ contentType: 'image/png', body: opts.shotPng ?? (opts.shotShaped ? SHOT_PNG : PNG) });
     if (url.pathname.startsWith('/agents/')) return route.fulfill({ status: 404, body: '' });
     try {

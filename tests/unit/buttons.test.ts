@@ -171,7 +171,7 @@ describe('shared button classes (browser)', () => {
   it.each([390, 1280])('at %ipx the week heading is just the week label, with "This week\'s changes" right-aligned on its row', async (width) => {
     const page = await openSite(browser, '', { width });
     await page.locator('#grid .card').first().waitFor();
-    expect(await page.locator('#weekHeading').textContent()).toBe('Week of 2026-09-28');
+    expect(await page.locator('#weekHeading').textContent()).toBe('Week of Sep 28, 2026');
     expect(await page.locator('.section-head:has(#weekHeading) > *').evaluateAll((els) => els.map((e) => e.id || e.tagName))).toEqual(['weekHeading', 'weekDigest']);
     const geo = await page.evaluate(() => {
       const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();

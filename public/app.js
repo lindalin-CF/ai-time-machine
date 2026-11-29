@@ -358,6 +358,11 @@ function trackTopbarHeight() {
   if (typeof ResizeObserver === "function") new ResizeObserver(set).observe(bar);
 }
 
+/** "Week of Sep 28, 2026" for a YYYY-MM-DD week, always from the date (as src/api.ts weekLabel), so a raw date never
+ * shows; `label` only when there is no such date. */
+function weekHeadingLabel(week, label) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(week || "") ? `Week of ${shortWeekLabel(week)}` : label || null;
+}
 function shortWeekLabel(week) {
   if (!week) return "Latest week";
   try {
@@ -460,7 +465,7 @@ async function loadWeek(week) {
   const data = await getJSON(`/api/captures${q}`);
   state.week = data.week;
   state.captures = data.captures || [];
-  state.label = data.label || null;
+  state.label = weekHeadingLabel(data.week, data.label);
   if (data.week) {
     for (const id of ["#weekSelect", "#collectionWeekSelect"]) {
       const s = $(id);
@@ -621,8 +626,11 @@ function card(c) {
       : "";
   const mobile = state.device === "mobile";
   const shot = shotFor(c);
-  const inner = shot.missing
-    ? `<div class="shot-missing">No mobile capture yet</div>`
+  // No screenshot to show (no mobile capture, or none at all): the card keeps its cover, the logo on the dark glass, on
+  // every device (.no-shot). A screenshot that fails to load does the same (coverFallback).
+  const noShot = shot.missing || !shot.src;
+  const inner = noShot
+    ? `<div class="shot-missing">${shot.missing ? "No mobile capture yet" : "No screenshot yet"}</div>`
     : `<img loading="lazy" src="${esc(thumbUrl(shot.src))}" alt="${esc(shotAlt(c.portal, mobile ? "mobile" : "desktop", c.week || state.week))}"${sizeAttrs(shotSize(c, mobile))} />`;
   // The cover (mouse and trackpad): at rest a frosted grey with the product's logo, from a tiny blurred greyscale copy of
   // the week's desktop screenshot; hover or keyboard focus shows the sharp screenshot, which stays in the DOM. Touch
@@ -635,7 +643,7 @@ function card(c) {
   const frost = c.image ? `<img class="cover-frost" src="${esc(thumbUrl(c.image, 64))}" alt="" aria-hidden="true"${sizeAttrs(shotSize(c, false))} loading="lazy" decoding="async" />` : "";
   return `
   <article class="card">
-    <div class="shot cover${tone}${mobile ? " mobile" : ""}">
+    <div class="shot cover${tone}${mobile ? " mobile" : ""}${noShot ? " no-shot" : ""}">
       ${frost}
       <div class="cover-glass" aria-hidden="true"></div>
       <div class="cover-texture" aria-hidden="true"></div>
@@ -699,7 +707,7 @@ function renderCollection() {
     return;
   }
 
-  const label = state.weeks.find((w) => w.week === state.week)?.label || state.week || "Latest week";
+  const label = weekHeadingLabel(state.week, state.weeks.find((w) => w.week === state.week)?.label) || "Latest week";
   const dates = [...new Set(caps.map((c) => (c.capturedAt || "").slice(0, 10)).filter(Boolean))].sort();
   const dateStr = dates.length <= 1 ? fmtFull(dates[0]) : `${fmtFull(dates[0])} – ${fmtFull(dates[dates.length - 1])}`;
   const signed = caps.filter((c) => c.signedIn).length;
@@ -1889,6 +1897,18 @@ function coverToneFromThumb(img) {
 }
 document.addEventListener("load", (e) => {
   if (e.target instanceof HTMLImageElement && e.target.classList.contains("cover-frost")) coverToneFromThumb(e.target);
+}, true);
+// A card's screenshot that fails to load: the card keeps its cover (the logo at tile size on the dark glass) instead of
+// a broken image, on touch screens too.
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.parentElement?.classList.contains("cover-ui")) return;
+  const cover = img.closest(".cover");
+  // The image stays (hidden by .no-shot, its alt still describes the capture); a short note goes beside it.
+  if (cover && !cover.classList.contains("no-shot")) {
+    img.after(Object.assign(document.createElement("div"), { className: "shot-missing", textContent: "Screenshot unavailable" }));
+    cover.classList.add("no-shot");
+  }
 }, true);
 
 initDownloadAll();
