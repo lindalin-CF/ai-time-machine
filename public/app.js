@@ -534,19 +534,6 @@ function renderGrid() {
   empty.hidden = true;
   grid.innerHTML = list.map(card).join("");
   wireAnalysisToggles();
-  wireBrandLogos();
-}
-
-// Load each portal's icon (self-hosted, saved by scripts/fetch-icons.mjs) as its logo; fall back
-// to the brand colour swatch if it fails to load.
-function wireBrandLogos() {
-  $("#grid").querySelectorAll(".brand-logo").forEach((box) => {
-    const icon = box.dataset.icon;
-    const img = box.querySelector("img");
-    if (!icon || !img) { box.classList.add("is-fallback"); return; }
-    img.addEventListener("error", () => box.classList.add("is-fallback"), { once: true });
-    img.src = icon;
-  });
 }
 
 /** Self-hosted portal icon (public/icons/<slug>.png). */
@@ -612,7 +599,7 @@ function portalHref(c) {
 }
 
 // " by OpenAI", or nothing when the name already says the company ("Microsoft Copilot"). The card shows only the
-// product name; the company stays in the link's accessible name and the logo's alt and title.
+// product name; the company stays in the link's accessible name and the cover logo's alt.
 function byCompany(c) {
   return c.company && !String(c.portal ?? "").includes(c.company) ? ` by ${c.company}` : "";
 }
@@ -649,7 +636,7 @@ function card(c) {
     <div class="shot cover${tone}${mobile ? " mobile" : ""}">
       ${frost}
       <div class="cover-glass" aria-hidden="true"></div>
-      <span class="cover-logo" aria-hidden="true"><img src="${esc(logoUrl(c.slug))}" alt="" width="44" height="44" loading="lazy" decoding="async" /></span>
+      <span class="cover-logo"><img src="${esc(logoUrl(c.slug))}" alt="${esc(byline(c))} logo" width="44" height="44" loading="lazy" decoding="async" /></span>
       <div class="cover-ui">${inner}</div>
       <span class="cover-week" aria-hidden="true">Week of ${esc(shortWeekLabel(week))}</span>
       ${badge}
@@ -657,12 +644,7 @@ function card(c) {
     </div>
     <div class="card-body">
       <div class="card-head">
-        <div class="portal-id">
-          <span class="brand-logo" style="--portal-brand:${esc(c.brand)}" data-icon="${esc(iconUrl(c.slug))}" title="${esc(byline(c))}">
-            <img alt="${esc(byline(c))} logo"${sizeAttrs(iconSize(c.slug))} loading="lazy" />
-          </span>
-          <div class="portal-name"><a class="card-link" href="${esc(portalHref(c))}"${byCompany(c) ? ` aria-label="${esc(byline(c))}"` : ""}>${esc(c.portal)}</a></div>
-        </div>
+        <div class="portal-name"><a class="card-link" href="${esc(portalHref(c))}"${byCompany(c) ? ` aria-label="${esc(byline(c))}"` : ""}>${esc(c.portal)}</a></div>
         <a class="visit" href="${esc(c.url)}" target="_blank" rel="noopener">Visit &#8599;</a>
       </div>
       <div class="analysis-label">Design analysis</div>

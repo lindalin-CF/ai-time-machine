@@ -283,7 +283,9 @@ describe('homepage images in the browser', () => {
       { alt: 'ChatGPT UI screenshot, desktop, week of September 21, 2026', width: '1280', height: '800', src: `/img/shots/2026-09-21/chatgpt.local.png?v=${v('2026-09-21')}` },
       { alt: 'Claude UI screenshot, desktop, week of September 21, 2026', width: '1280', height: '800', src: `/img/shots/2026-09-21/claude.local.png?v=${v('2026-09-21')}` },
     ]);
-    expect((await imgs(page, '.card .brand-logo img')).map((i) => [i.alt, i.width, i.height])).toEqual([['ChatGPT by OpenAI logo', '64', '64'], ['Claude by Anthropic logo', '64', '64']]);
+    // No small logo beside the name: the cover logo carries the product and company.
+    expect(await page.locator('.card .brand-logo').count()).toBe(0);
+    expect((await imgs(page, '.card .cover-logo img')).map((i) => [i.alt, i.width, i.height])).toEqual([['ChatGPT by OpenAI logo', '44', '44'], ['Claude by Anthropic logo', '44', '44']]);
     // The card shows only the product name; the company stays in the link's accessible name.
     expect(await page.locator('.card .card-link').evaluateAll((els) => els.map((e) => [e.textContent, e.getAttribute('aria-label')])))
       .toEqual([['ChatGPT', 'ChatGPT by OpenAI'], ['Claude', 'Claude by Anthropic']]);

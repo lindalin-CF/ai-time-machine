@@ -100,6 +100,7 @@ describe('card cover (browser)', () => {
     expect(await opacity(page, '.cover-week')).toBe('0');
     expect(await opacity(page, '.cover-logo')).toBe('1');
     expect(await shot.locator('.cover-logo img').getAttribute('src')).toBe('/logos/chatgpt.svg');
+    expect(await shot.locator('.cover-logo img').getAttribute('alt')).toBe('ChatGPT by Co logo'); // the fixture's company
     expect(await shot.getAttribute('style')).toBeNull(); // no --portal-brand on the cover
     expect(await shot.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(41, 41, 42)');
     // Visible text on the cover: nothing but the (hidden) week label and, on touch screens only, the UI toggle.

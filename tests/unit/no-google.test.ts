@@ -99,7 +99,7 @@ describe('in a headless browser', () => {
       if (res) return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: Buffer.from(await res.arrayBuffer()) });
       const file = new URL(`.${p}`, PUBLIC);
       if (!p.endsWith('/') && existsSync(file)) {
-        const type = p.endsWith('.css') ? 'text/css' : p.endsWith('.js') ? 'text/javascript' : p.endsWith('.png') ? 'image/png' : p.endsWith('.woff2') ? 'font/woff2' : 'application/octet-stream';
+        const type = p.endsWith('.css') ? 'text/css' : p.endsWith('.js') ? 'text/javascript' : p.endsWith('.png') ? 'image/png' : p.endsWith('.svg') ? 'image/svg+xml' : p.endsWith('.woff2') ? 'font/woff2' : 'application/octet-stream';
         return route.fulfill({ contentType: type, body: readFileSync(file) });
       }
       return route.fulfill({ status: 404, body: '' });
@@ -112,10 +112,10 @@ describe('in a headless browser', () => {
 
   it('homepage: nothing outside the site loads before Accept; fonts and icons come from the site', async () => {
     const v = await open('/');
-    // Cards rendered with self-hosted icons, and the self-hosted fonts are in use.
-    await expect.poll(() => v.page.locator('.brand-logo img').count()).toBe(4);
-    for (const slug of ['claude', 'chatgpt', 'copilot', 'kimi']) {
-      const img = v.page.locator(`.brand-logo img[src="/icons/${slug}.png"]`);
+    // Cards rendered with self-hosted cover logos, and the self-hosted fonts are in use.
+    await expect.poll(() => v.page.locator('.cover-logo img').count()).toBe(4);
+    for (const file of ['claude.svg', 'chatgpt.svg', 'copilot.png', 'kimi.png']) {
+      const img = v.page.locator(`.cover-logo img[src="/logos/${file}"]`);
       await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
     }
     const faces = await v.page.evaluate(async () => {
