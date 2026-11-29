@@ -12,8 +12,11 @@ type Captures = { week?: string; label: string; captures: { slug: string; portal
 /** First and last archived week (YYYY-MM-DD), leaving out the system-test weeks. */
 export type Coverage = { from: string; to: string } | null;
 
-/** Homepage structured data: the site (WebSite) and its weekly archive (Dataset). */
-export function homepageJsonLd(coverage: Coverage): unknown {
+/**
+ * Homepage structured data: the site (WebSite), its weekly archive (Dataset) and, when there is a latest week, the
+ * products its cards show (ItemList). The cards show only the product name, so the company lives here as publisher.
+ */
+export function homepageJsonLd(coverage: Coverage, products: { slug: string; portal: string; company: string }[] = []): unknown {
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -28,6 +31,17 @@ export function homepageJsonLd(coverage: Coverage): unknown {
         ...(coverage ? { temporalCoverage: `${coverage.from}/${coverage.to}` } : {}),
         distribution: { "@type": "DataDownload", encodingFormat: "application/rss+xml", contentUrl: FEED_URL },
       },
+      ...(products.length
+        ? [{
+            "@type": "ItemList",
+            name: "AI products in the latest week",
+            itemListElement: products.map((p, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              item: { "@type": "SoftwareApplication", name: p.portal, url: `${ORIGIN}/portals/${p.slug}`, publisher: { "@type": "Organization", name: p.company } },
+            })),
+          }]
+        : []),
     ],
   };
 }
@@ -50,7 +64,7 @@ export function renderHomepage(html: string, stats: Stats, latest: Captures, cov
     // The heading's week links to its digest; public/app.js points it at the week picked later.
     .replace('<a class="btn-secondary" id="weekDigest" href="/weeks" hidden>', () => latest?.week ? `<a class="btn-secondary" id="weekDigest" href="/weeks/${esc(latest.week)}">` : '<a class="btn-secondary" id="weekDigest" href="/weeks" hidden>')
     // The static WebSite block (kept for when the database can't be read) becomes WebSite + Dataset.
-    .replace(/ *<script type="application\/ld\+json">[\s\S]*?<\/script>\n/, () => jsonLdScript(homepageJsonLd(coverage)))
+    .replace(/ *<script type="application\/ld\+json">[\s\S]*?<\/script>\n/, () => jsonLdScript(homepageJsonLd(coverage, latest?.captures ?? [])))
     .replace(/(<ul class="portal-index" id="portalIndex"[^>]*>)(<\/ul>)/, (_, open: string, close: string) => `${open}${items}${items ? "\n      " : ""}${close}`);
 }
 

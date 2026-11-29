@@ -611,6 +611,15 @@ function portalHref(c) {
     : `/portals/${c.slug}/${week}`;
 }
 
+// " by OpenAI", or nothing when the name already says the company ("Microsoft Copilot"). The card shows only the
+// product name; the company stays in the link's accessible name and the logo's alt and title.
+function byCompany(c) {
+  return c.company && !String(c.portal ?? "").includes(c.company) ? ` by ${c.company}` : "";
+}
+function byline(c) {
+  return `${c.portal ?? ""}${byCompany(c)}`;
+}
+
 function card(c) {
   const palette = (c.palette || [])
     .map((hex) => `<i style="background:${esc(hex)}" title="${esc(hex)}"></i>`)
@@ -649,13 +658,10 @@ function card(c) {
     <div class="card-body">
       <div class="card-head">
         <div class="portal-id">
-          <span class="brand-logo" style="--portal-brand:${esc(c.brand)}" data-icon="${esc(iconUrl(c.slug))}" title="${esc(c.company)}">
-            <img alt="${esc(c.portal)} logo"${sizeAttrs(iconSize(c.slug))} loading="lazy" />
+          <span class="brand-logo" style="--portal-brand:${esc(c.brand)}" data-icon="${esc(iconUrl(c.slug))}" title="${esc(byline(c))}">
+            <img alt="${esc(byline(c))} logo"${sizeAttrs(iconSize(c.slug))} loading="lazy" />
           </span>
-          <div>
-            <div class="portal-name"><a class="card-link" href="${esc(portalHref(c))}">${esc(c.portal)}</a></div>
-            <div class="portal-co">${esc(c.company)}</div>
-          </div>
+          <div class="portal-name"><a class="card-link" href="${esc(portalHref(c))}"${byCompany(c) ? ` aria-label="${esc(byline(c))}"` : ""}>${esc(c.portal)}</a></div>
         </div>
         <a class="visit" href="${esc(c.url)}" target="_blank" rel="noopener">Visit &#8599;</a>
       </div>

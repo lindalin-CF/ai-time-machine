@@ -270,6 +270,13 @@ describe('structured data', () => {
   it('homepage: no temporalCoverage without archived weeks', () => {
     expect((homepageJsonLd(null) as any)['@graph'][1]).not.toHaveProperty('temporalCoverage');
   });
+
+  it('homepage: the latest week\'s products, with their company as publisher (the cards show only the name)', () => {
+    const graph = (homepageJsonLd(null, [{ slug: 'chatgpt', portal: 'ChatGPT', company: 'OpenAI' }]) as any)['@graph'];
+    expect(graph[2]).toMatchObject({ '@type': 'ItemList', itemListElement: [{ '@type': 'ListItem', position: 1,
+      item: { '@type': 'SoftwareApplication', name: 'ChatGPT', url: `${ORIGIN}/portals/chatgpt`, publisher: { '@type': 'Organization', name: 'OpenAI' } } }] });
+    expect((homepageJsonLd(null) as any)['@graph']).toHaveLength(2);
+  });
 });
 
 describe('/robots.txt', () => {

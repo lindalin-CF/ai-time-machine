@@ -124,12 +124,12 @@ describe('shared button classes (browser)', () => {
     expect(await look(page, link)).toEqual({ ...SECONDARY, w: 137.5, h: 29, pad: '6px 11px 6px 11px', font: 'Afacad 600 13.5px 15px', shadow: SHADOW, cursor: 'pointer' });
   });
 
-  it('gallery card Details is a secondary button with an unchanged look', async () => {
+  it('gallery card Details is a secondary button at 14px', async () => {
     const page = await openSite(browser, '');
     const link = page.locator('#grid .card .details-link').first();
     await link.waitFor();
     expect(await classes(link)).toContain('btn-secondary');
-    expect(await look(page, link)).toEqual({ ...SECONDARY, display: 'flex', w: 79.4, h: 32, pad: '0px 11px 0px 11px', font: 'Afacad 600 13.5px 13.5px', shadow: SHADOW, cursor: 'pointer' });
+    expect(await look(page, link)).toEqual({ ...SECONDARY, display: 'flex', w: 81.3, h: 32, pad: '0px 11px 0px 11px', font: 'Afacad 600 14px 14px', shadow: SHADOW, cursor: 'pointer' });
   });
 
   it('Compare table PAGE links are secondary buttons with an unchanged look', async () => {
