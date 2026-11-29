@@ -553,6 +553,18 @@ function wireBrandLogos() {
 function iconUrl(slug) {
   return `/icons/${encodeURIComponent(slug)}.png`;
 }
+// Card-cover logos: each product's official mark, unaltered, from public/logos/ (SVG, or PNG of 256px or more except
+// Copilot's 240px). Sources: the product's own site (favicon/PWA/app icon), else Wikimedia Commons copies of them
+// (Mistral, DeepSeek). Qwen is the mark from Qwen Chat's own logo SVG without the wordmark. Products not listed fall
+// back to their 64px icon.
+const LOGOS = {
+  chatgpt: "chatgpt.svg", claude: "claude.svg", copilot: "copilot.png", deepseek: "deepseek.svg", gemini: "gemini.png",
+  grok: "grok.svg", kimi: "kimi.png", manus: "manus.png", "meta-ai": "meta-ai.svg", mistral: "mistral.svg",
+  muse: "muse.svg", perplexity: "perplexity.svg", pi: "pi.svg", poe: "poe.svg", qwen: "qwen.svg",
+};
+function logoUrl(slug) {
+  return LOGOS[slug] ? `/logos/${LOGOS[slug]}` : iconUrl(slug);
+}
 // Pixel size of public/icons/<slug>.png: 64x64 unless listed (tests check this against the files).
 const ICON_SIZES = { poe: 48, you: 16 };
 function iconSize(slug) {
@@ -615,11 +627,20 @@ function card(c) {
   const inner = shot.missing
     ? `<div class="shot-missing">No mobile capture yet</div>`
     : `<img loading="lazy" src="${esc(thumbUrl(shot.src))}" alt="${esc(shotAlt(c.portal, mobile ? "mobile" : "desktop", c.week || state.week))}"${sizeAttrs(shotSize(c, mobile))} />`;
+  // The cover: at rest a frosted grey with the product's logo, from a tiny blurred greyscale copy of the week's desktop
+  // screenshot; hover, keyboard focus or the UI toggle (touch) shows the sharp screenshot, which stays in the DOM.
+  const week = c.week || state.week;
+  const frost = c.image ? `<img class="cover-frost" src="${esc(thumbUrl(c.image, 64))}" alt="" aria-hidden="true"${sizeAttrs(shotSize(c, false))} loading="lazy" decoding="async" />` : "";
   return `
   <article class="card">
-    <div class="shot${mobile ? " mobile" : ""}" style="--portal-brand:${esc(c.brand)}">
+    <div class="shot cover${mobile ? " mobile" : ""}">
+      ${frost}
+      <div class="cover-glass" aria-hidden="true"></div>
+      <span class="cover-logo" aria-hidden="true"><img src="${esc(logoUrl(c.slug))}" alt="" width="44" height="44" loading="lazy" decoding="async" /></span>
+      <div class="cover-ui">${inner}</div>
+      <span class="cover-week" aria-hidden="true">Week of ${esc(shortWeekLabel(week))}</span>
       ${badge}
-      ${inner}
+      <button type="button" class="cover-toggle" aria-pressed="false" aria-label="Show ${esc(c.portal)} UI">UI</button>
     </div>
     <div class="card-body">
       <div class="card-head">
@@ -1853,6 +1874,15 @@ document.addEventListener("keydown", (e) => {
 deviceToggle($("#anDevice"), { attr: "andevice", selected: an.device });
 initLightbox();
 initManualSnapshots();
+
+// Touch screens: a card's UI toggle swaps its cover for the screenshot; the rest of the card still opens the product page.
+document.body.addEventListener("click", (e) => {
+  const t = e.target.closest(".cover-toggle");
+  if (!t) return;
+  const on = t.getAttribute("aria-pressed") !== "true";
+  t.setAttribute("aria-pressed", String(on));
+  t.closest(".cover").classList.toggle("is-revealed", on);
+});
 initDownloadAll();
 initDeviceToggle();
 initSearch();

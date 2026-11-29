@@ -15,6 +15,8 @@
   /* "Selected": the active product chip and the active option of every segmented toggle (.vt-btn.active).
      The ink fill (public/buttons.css): #f5f1e9 on #29292a is about 12.9:1. The top nav's current page stays orange
      ("where you are", not a selection). */
+  /* Library card covers: the frosted base and glass gradient (public/app.js card()). */
+  --cover-grey:var(--ink-fill);
   --selected-bg:var(--ink-fill);
   --selected-fg:var(--ink-fill-fg);
   /* Segmented toggles (.viewtoggle, .vt-btn) and the Compare week dropdown (.an-wp-btn) read these, so the Compare
@@ -442,6 +444,40 @@ main{max-width:var(--maxw);margin:0 auto;padding:0 var(--page-gap) 64px}
 }
 .shot{position:relative;aspect-ratio:16/10;background:var(--cf-bg-300);border-bottom:1px solid var(--cf-border)}
 .shot img{width:100%;height:100%;object-fit:cover;object-position:top center}
+/* Card covers. At rest: the week's desktop screenshot as a 64px greyscale thumbnail, blurred at half opacity on
+   --cover-grey, under a dark glass gradient, with the product's logo on a white tile, so every card reads as the
+   same clean dark grey whatever the product's colours. Hover, keyboard focus in the card, or the UI toggle on touch
+   screens crossfade to the sharp screenshot (.cover-ui, always in the DOM) with a "Week of" label. */
+.shot.cover{background:var(--cover-grey);overflow:hidden}
+.cover > *{position:absolute}
+/* brightness(.55) keeps light UIs as dark as dark ones (white lands near #3f under the glass, not mid-grey); the
+   48px bleed keeps the blur's transparent fringe outside the card. */
+.cover .cover-frost{inset:-48px;width:calc(100% + 96px);height:calc(100% + 96px);object-fit:cover;object-position:top center;
+  filter:grayscale(1) contrast(.85) brightness(.55) blur(16px);opacity:.5}
+.cover-glass{inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--cover-grey) 55%,transparent),color-mix(in srgb,var(--cover-grey) 78%,transparent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.cover-logo{left:50%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;display:grid;place-items:center;
+  background:#fff;border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,.25),0 10px 24px -6px rgba(0,0,0,.45)}
+.cover .cover-logo img{width:44px;height:44px;object-fit:contain}
+.cover-ui{inset:0;opacity:0}
+.cover-week{top:12px;left:12px;padding:4px 8px;border-radius:6px;font:500 12px/1.2 var(--font-sans);color:var(--ink-fill-fg);
+  background:color-mix(in srgb,var(--cover-grey) 82%,transparent);backdrop-filter:blur(4px);opacity:0}
+.cover-toggle{display:none;top:10px;right:10px;z-index:1;min-width:44px;min-height:32px;padding:0 10px;border-radius:8px;
+  border:1px solid rgba(255,255,255,.22);background:color-mix(in srgb,var(--cover-grey) 72%,transparent);color:var(--ink-fill-fg);
+  font:600 12px/1 var(--font-sans);letter-spacing:.06em;backdrop-filter:blur(4px);cursor:pointer}
+.cover-toggle[aria-pressed="true"]{background:var(--ink-fill-fg);color:var(--ink-fill);border-color:var(--ink-fill-fg)}
+.cover-toggle:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.cover-frost,.cover-glass,.cover-logo,.cover-ui,.cover-week{transition:opacity .25s ease-out}
+.cover.is-revealed .cover-ui,.cover.is-revealed .cover-week,
+.card:has(:focus-visible) .cover-ui,.card:has(:focus-visible) .cover-week{opacity:1}
+.cover.is-revealed :is(.cover-frost,.cover-glass,.cover-logo),
+.card:has(:focus-visible) .cover :is(.cover-frost,.cover-glass,.cover-logo){opacity:0}
+@media(hover:hover) and (pointer:fine){
+  .card:hover .cover-ui,.card:hover .cover-week{opacity:1}
+  .card:hover .cover :is(.cover-frost,.cover-glass,.cover-logo){opacity:0}
+}
+@media(hover:none){.cover-toggle{display:block}}
+@media (prefers-reduced-motion:reduce){.cover-frost,.cover-glass,.cover-logo,.cover-ui,.cover-week{transition:none}}
 .badge{
   position:absolute;top:12px;left:12px;font-family:var(--font-mono);font-size:12px;
   text-transform:uppercase;letter-spacing:.12em;font-weight:500;color:#fff;

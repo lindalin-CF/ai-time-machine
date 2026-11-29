@@ -266,7 +266,7 @@ describe('homepage images in the browser', () => {
     await context.routeWebSocket(/\/agents\//, (ws) => ws.close());
     const page = await context.newPage();
     await page.goto('https://site.test/');
-    await page.waitForSelector('.card .shot img');
+    await page.waitForSelector('.card .cover-ui img');
     return page;
   }
   const imgs = (p: Page, sel: string) => p.locator(sel).evaluateAll((els) => els.map((e) => ({
@@ -279,7 +279,7 @@ describe('homepage images in the browser', () => {
 
   it('cards: descriptive alt and real sizes, desktop and mobile, and logos named', async () => {
     const page = await open();
-    expect(await imgs(page, '.card .shot img')).toEqual([
+    expect(await imgs(page, '.card .cover-ui img')).toEqual([
       { alt: 'ChatGPT UI screenshot, desktop, week of September 21, 2026', width: '1280', height: '800', src: `/img/shots/2026-09-21/chatgpt.local.png?v=${v('2026-09-21')}` },
       { alt: 'Claude UI screenshot, desktop, week of September 21, 2026', width: '1280', height: '800', src: `/img/shots/2026-09-21/claude.local.png?v=${v('2026-09-21')}` },
     ]);
@@ -287,8 +287,8 @@ describe('homepage images in the browser', () => {
     await everyImgHasASize(page);
 
     await page.locator('#gallery [data-device="mobile"], [data-device="mobile"]').first().click();
-    await page.waitForFunction(() => document.querySelector('.card .shot img')?.getAttribute('alt')?.includes('mobile'));
-    expect((await imgs(page, '.card .shot img')).map((i) => [i.alt, i.width, i.height])).toEqual([
+    await page.waitForFunction(() => document.querySelector('.card .cover-ui img')?.getAttribute('alt')?.includes('mobile'));
+    expect((await imgs(page, '.card .cover-ui img')).map((i) => [i.alt, i.width, i.height])).toEqual([
       ['ChatGPT UI screenshot, mobile, week of September 21, 2026', '786', '1700'],
       ['Claude UI screenshot, mobile, week of September 21, 2026', '780', '1688'],
     ]);

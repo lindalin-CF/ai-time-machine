@@ -15,6 +15,20 @@ export const CHANGELOG_UTC_OFFSET = "-05:00";
 /** Decisions and releases, newest first. Each time is the first commit of that change (`git log --date=iso`). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    slug: "card-covers",
+    date: "2026-11-28",
+    time: "19:24",
+    title: "Logo Covers on Library Cards",
+    subtitle: "Each card opens on a calm grey cover with the product's logo; hover to see the screenshot",
+    bullets: [
+      { lead: "One look", text: "Each Library card now opens on a dark grey cover with the product's official logo on a white tile. Faint, blurred shapes of that week's screenshot show through, in grey, so light and dark products look alike at a glance." },
+      { lead: "The screenshot", text: "Hover a card, or move to it with the keyboard, and the cover fades to the sharp, full-colour screenshot with its week in the top-left corner. With reduced motion turned on, it swaps straight away." },
+      { lead: "On phones and tablets", text: "Tap the small UI button in the top-right corner of a cover to see the screenshot. Tapping anywhere else on the card still opens the product's page." },
+      { lead: "Trademarks", text: "The footer now notes that product names and logos belong to their owners, and that the site is not affiliated with or endorsed by them." },
+    ],
+    closing: "Open the Library and hover a card.",
+  },
+  {
     slug: "dark-grey-selections",
     date: "2026-11-28",
     time: "18:53",

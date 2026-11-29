@@ -15,7 +15,7 @@ describe('gallery device toggle and other toggles (browser)', () => {
   const buttons = (page: Page, sel: string) => page.locator(sel).evaluateAll((els) =>
     els.map((e) => `${e.textContent!.trim()}${e.classList.contains('active') ? '*' : ''}:${e.getAttribute('aria-pressed')}`));
   const gallery = (page: Page) => buttons(page, '.vt-btn[data-device]');
-  const shotSrcs = (page: Page) => page.locator('#grid img[src*="/img/shots/"]').evaluateAll((els) => els.map((e) => e.getAttribute('src')));
+  const shotSrcs = (page: Page) => page.locator('#grid .cover-ui img[src*="/img/shots/"]').evaluateAll((els) => els.map((e) => e.getAttribute('src')));
 
   it('loads with Desktop highlighted in the gallery and collection toggles', async () => {
     const page = await openSite(browser, '');
