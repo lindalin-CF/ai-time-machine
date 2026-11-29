@@ -37,12 +37,18 @@ describe('card cover assets and tokens', () => {
     }
   });
 
-  it('the cover base and glass use --cover-grey, which is the ink fill', () => {
+  it('the cover base is --cover-grey (the ink fill) under a grainy glass layer', () => {
     expect(STYLES).toContain('--cover-grey:var(--ink-fill);');
     expect(STYLES).toMatch(/\.shot\.cover\{background:var\(--cover-grey\)/);
-    expect(STYLES).toContain('color-mix(in srgb,var(--cover-grey) 55%,transparent),color-mix(in srgb,var(--cover-grey) 78%,transparent)');
-    expect(STYLES).toContain('box-shadow:inset 0 1px 0 rgba(255,255,255,.06)');
-    expect(STYLES).toMatch(/filter:grayscale\(1\) contrast\(\.85\) brightness\(\.55\) blur\(16px\);opacity:\.5/);
+    expect(STYLES).toContain('radial-gradient(120% 70% at 30% -10%,rgba(255,255,255,.30),rgba(255,255,255,.10) 45%,rgba(255,255,255,0) 70%)');
+    expect(STYLES).toContain('linear-gradient(172deg,rgba(255,255,255,.06) 0%,rgba(0,0,0,0) 40%,rgba(0,0,0,.30) 100%)');
+    expect(STYLES).toContain('box-shadow:inset 0 1px 0 rgba(255,255,255,.08)');
+    expect(STYLES).toMatch(/filter:grayscale\(1\) contrast\(\.85\) brightness\(1\.1\) blur\(18px\);opacity:\.5/);
+    // Grain: CSS only, an inline SVG noise tile on the glass's ::after.
+    const grain = STYLES.match(/\.cover-glass::after\{[^}]*\}/)![0];
+    expect(grain).toContain('opacity:.22;mix-blend-mode:overlay');
+    expect(grain).toMatch(/feTurbulence type='fractalNoise' baseFrequency='\.95' numOctaves='3'/);
+    expect(grain).toContain('160px 160px');
   });
 
   it('the frost is a 64px Image Transformations thumbnail of the desktop screenshot', () => {
@@ -94,6 +100,7 @@ describe('card cover (browser)', () => {
     expect(await opacity(page, '.cover-week')).toBe('1');
     expect(await opacity(page, '.cover-logo')).toBe('0');
     expect(await opacity(page, '.cover-frost')).toBe('0');
+    expect(await opacity(page, '.cover-glass')).toBe('0'); // the grain is its ::after, so it goes with it
     expect(await card.locator('.cover-week').textContent()).toBe('Week of Sep 28, 2026');
     const after = await card.boundingBox();
     expect(after!.height).toBe(before!.height);

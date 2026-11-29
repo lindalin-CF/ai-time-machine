@@ -444,18 +444,25 @@ main{max-width:var(--maxw);margin:0 auto;padding:0 var(--page-gap) 64px}
 }
 .shot{position:relative;aspect-ratio:16/10;background:var(--cf-bg-300);border-bottom:1px solid var(--cf-border)}
 .shot img{width:100%;height:100%;object-fit:cover;object-position:top center}
-/* Card covers. At rest: the week's desktop screenshot as a 64px greyscale thumbnail, blurred at half opacity on
-   --cover-grey, under a dark glass gradient, with the product's logo on a white tile, so every card reads as the
-   same clean dark grey whatever the product's colours. Hover, keyboard focus in the card, or the UI toggle on touch
-   screens crossfade to the sharp screenshot (.cover-ui, always in the DOM) with a "Week of" label. */
+/* Card covers. At rest: grainy grey glass. The week's desktop screenshot as a 64px greyscale thumbnail, blurred and
+   barely visible on --cover-grey; above it a glass layer (a soft top-left highlight, a slight darkening downwards)
+   with a fine monochrome grain; then the product's logo on a white tile. CSS only: the grain is an inline SVG.
+   Hover, keyboard focus in the card, or the UI toggle on touch screens fade frost, glass, grain and logo out together
+   to the sharp screenshot (.cover-ui, always in the DOM) with a "Week of" label. */
 .shot.cover{background:var(--cover-grey);overflow:hidden}
 .cover > *{position:absolute}
-/* brightness(.55) keeps light UIs as dark as dark ones (white lands near #3f under the glass, not mid-grey); the
-   48px bleed keeps the blur's transparent fringe outside the card. */
+/* The 48px bleed keeps the blur's transparent fringe outside the card. */
 .cover .cover-frost{inset:-48px;width:calc(100% + 96px);height:calc(100% + 96px);object-fit:cover;object-position:top center;
-  filter:grayscale(1) contrast(.85) brightness(.55) blur(16px);opacity:.5}
-.cover-glass{inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--cover-grey) 55%,transparent),color-mix(in srgb,var(--cover-grey) 78%,transparent));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+  filter:grayscale(1) contrast(.85) brightness(1.1) blur(18px);opacity:.5}
+.cover-glass{inset:0;
+  background:
+    radial-gradient(120% 70% at 30% -10%,rgba(255,255,255,.30),rgba(255,255,255,.10) 45%,rgba(255,255,255,0) 70%),
+    linear-gradient(172deg,rgba(255,255,255,.06) 0%,rgba(0,0,0,0) 40%,rgba(0,0,0,.30) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+/* Grain: greyscale fractal noise in a 160px tile, overlaid. Being the glass's own ::after, it fades with the glass;
+   at rest the glass is fully opaque, so overlay blends with the frost and base beneath. */
+.cover-glass::after{content:"";position:absolute;inset:0;opacity:.22;mix-blend-mode:overlay;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/160px 160px repeat}
 .cover-logo{left:50%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;display:grid;place-items:center;
   background:#fff;border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,.25),0 10px 24px -6px rgba(0,0,0,.45)}
 .cover .cover-logo img{width:44px;height:44px;object-fit:contain}
