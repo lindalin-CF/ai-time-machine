@@ -456,7 +456,8 @@ main{max-width:var(--maxw);margin:0 auto;padding:0 var(--page-gap) 64px}
    --cover-texture-opacity: fine vertical ribs (--cover-rib) with a dark vignette, uneven light pools (::before) and a
    fine monochrome grain (::after); then the product's logo on a white tile. CSS only: the grain is an inline SVG.
    Hover or keyboard focus in the card fade frost, glass, texture and logo out together to the sharp screenshot
-   (.cover-ui, always in the DOM) with a "Week of" label. Touch screens get no cover: the screenshot and label directly. */
+   (.cover-ui, always in the DOM). Touch screens get no cover: the screenshot directly. No week label on the thumbnail:
+   the section heading and the card already name the week. */
 .shot.cover{background:var(--cover-bg);overflow:hidden}
 .cover > *{position:absolute}
 /* The 48px bleed keeps the blur's transparent fringe outside the card. */
@@ -487,23 +488,20 @@ main{max-width:var(--maxw);margin:0 auto;padding:0 var(--page-gap) 64px}
   background:#fff;border-radius:18px;box-shadow:0 1px 2px rgba(0,0,0,.25),0 10px 24px -6px rgba(0,0,0,.45)}
 .cover .cover-logo img{width:44px;height:44px;object-fit:contain}
 .cover-ui{inset:0;opacity:0}
-/* Bottom-left: the top-left corner is the status badge's (Sample, Capture failed). */
-.cover-week{bottom:12px;left:12px;padding:4px 8px;border-radius:6px;font:500 12px/1.2 var(--font-sans);color:var(--ink-fill-fg);
-  background:color-mix(in srgb,var(--cover-bg) 82%,transparent);backdrop-filter:blur(4px);opacity:0}
-.cover-frost,.cover-glass,.cover-texture,.cover-logo,.cover-ui,.cover-week{transition:opacity .25s ease-out}
-.card:has(:focus-visible) .cover-ui,.card:has(:focus-visible) .cover-week{opacity:1}
+.cover-frost,.cover-glass,.cover-texture,.cover-logo,.cover-ui{transition:opacity .25s ease-out}
+.card:has(:focus-visible) .cover-ui{opacity:1}
 .card:has(:focus-visible) .cover :is(.cover-frost,.cover-glass,.cover-texture,.cover-logo){opacity:0}
 @media(hover:hover) and (pointer:fine){
-  .card:hover .cover-ui,.card:hover .cover-week{opacity:1}
+  .card:hover .cover-ui{opacity:1}
   .card:hover .cover :is(.cover-frost,.cover-glass,.cover-texture,.cover-logo){opacity:0}
 }
-/* Touch screens (phones, tablets): no cover. The sharp screenshot and its "Week of" label show directly; a tap anywhere
+/* Touch screens (phones, tablets): no cover. The sharp screenshot shows directly; a tap anywhere
    on the card opens the product page. display:none also keeps the frost and logo images from loading. */
 @media(hover:none),(pointer:coarse){
   .cover :is(.cover-frost,.cover-glass,.cover-texture,.cover-logo){display:none}
-  .cover .cover-ui,.cover .cover-week{opacity:1;transition:none}
+  .cover .cover-ui{opacity:1;transition:none}
 }
-@media (prefers-reduced-motion:reduce){.cover-frost,.cover-glass,.cover-texture,.cover-logo,.cover-ui,.cover-week{transition:none}}
+@media (prefers-reduced-motion:reduce){.cover-frost,.cover-glass,.cover-texture,.cover-logo,.cover-ui{transition:none}}
 .badge{
   position:absolute;top:12px;left:12px;font-family:var(--font-mono);font-size:12px;
   text-transform:uppercase;letter-spacing:.12em;font-weight:500;color:#fff;

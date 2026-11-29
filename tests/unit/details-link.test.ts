@@ -116,7 +116,8 @@ describe('gallery card Details link (browser)', () => {
       page.context().waitForEvent('page'),
       page.locator('#grid .card .details-link').first().click({ modifiers: ['ControlOrMeta'] }),
     ]);
-    await tab.waitForLoadState();
+    // A new tab starts at about:blank; wait for it to reach the portal page rather than reading its URL straight away.
+    await tab.waitForURL('https://site.test/portals/chatgpt');
     expect(tab.url()).toBe('https://site.test/portals/chatgpt');
     expect(page.url()).toBe('https://site.test/');
   });

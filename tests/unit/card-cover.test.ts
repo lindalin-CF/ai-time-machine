@@ -107,7 +107,7 @@ describe('card cover (browser)', () => {
     expect(await img.getAttribute('alt')).toBe('ChatGPT UI screenshot, desktop, week of September 28, 2026');
     expect(await img.getAttribute('loading')).toBe('lazy');
     expect(await opacity(page, '.cover-ui')).toBe('0');
-    expect(await opacity(page, '.cover-week')).toBe('0');
+    expect(await page.locator('#grid .cover-week').count()).toBe(0); // no week label on any thumbnail
     expect(await opacity(page, '.cover-logo')).toBe('1');
     expect(await shot.locator('.cover-logo img').getAttribute('src')).toBe('/logos/chatgpt.svg');
     expect(await shot.locator('.cover-logo img').getAttribute('alt')).toBe('ChatGPT by Co logo'); // the fixture's company
@@ -152,12 +152,11 @@ describe('card cover (browser)', () => {
     await card.hover();
     await page.waitForTimeout(400);
     expect(await opacity(page, '.cover-ui')).toBe('1');
-    expect(await opacity(page, '.cover-week')).toBe('1');
     expect(await opacity(page, '.cover-logo')).toBe('0');
     expect(await opacity(page, '.cover-frost')).toBe('0');
     expect(await opacity(page, '.cover-glass')).toBe('0');
     expect(await opacity(page, '.cover-texture')).toBe('0'); // ribs, pools and grain go together
-    expect(await card.locator('.cover-week').textContent()).toBe('Week of Sep 28, 2026');
+    expect(await card.locator('.cover').textContent()).not.toContain('Week of'); // no week label on hover either
     const after = await card.boundingBox();
     expect(after!.height).toBe(before!.height);
     await page.context().close();
@@ -184,8 +183,8 @@ describe('card cover (browser)', () => {
     ['phone (390)', { width: 390, height: 844, hasTouch: true, isMobile: true }],
     ['tablet (iPad, 820)', { width: 820, height: 1180, hasTouch: true, isMobile: true }],
   ] as const) {
-    it(`touch screens, ${label}: no cover, the sharp screenshot and "Week of" label directly; a tap opens the product page`, async () => {
-      const page = await openSite(browser, '', opts);
+    it(`touch screens, ${label}: no cover, the sharp screenshot directly with no week label; a tap opens the product page`, async () => {
+      const page = await openSite(browser, '', { ...opts, statuses: { 'chatgpt@2026-09-28': 'error' } });
       await ready(page);
       const card = page.locator('#grid .card').first();
       expect(await card.locator('.cover-toggle').count()).toBe(0);
@@ -193,13 +192,13 @@ describe('card cover (browser)', () => {
         expect(await card.locator(sel).evaluate((el) => getComputedStyle(el).display), sel).toBe('none');
       }
       expect(await opacity(page, '.cover-ui')).toBe('1');
-      expect(await opacity(page, '.cover-week')).toBe('1');
-      expect(await card.locator('.cover-week').isVisible()).toBe(true);
-      // The label sits bottom-left, clear of a status badge (Sample, Capture failed) in the top-left corner.
-      const [week, cover] = [(await card.locator('.cover-week').boundingBox())!, (await card.locator('.cover').boundingBox())!];
-      expect(cover.y + cover.height - (week.y + week.height)).toBeLessThanOrEqual(16); // 12px plus the cover's 1px border
-      expect(week.y).toBeGreaterThan(cover.y + cover.height / 2);
-      expect(Math.round(week.x - cover.x)).toBe(12);
+      expect(await page.locator('#grid .cover-week').count()).toBe(0);
+      expect(await card.locator('.cover').textContent()).not.toContain('Week of');
+      // The status badge (here Capture failed) stays in the top-left corner.
+      expect(await card.locator('.badge').textContent()).toBe('Capture failed');
+      const [badge, cover] = [(await card.locator('.badge').boundingBox())!, (await card.locator('.cover').boundingBox())!];
+      expect(Math.round(badge.x - cover.x)).toBe(12);
+      expect(Math.round(badge.y - cover.y)).toBe(12);
       expect(await card.locator('.cover-ui img').isVisible()).toBe(true);
       // The screenshot is under the whole-card link, and a tap there navigates.
       await card.locator('.cover').scrollIntoViewIfNeeded();

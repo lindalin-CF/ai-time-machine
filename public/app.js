@@ -625,8 +625,8 @@ function card(c) {
     : `<img loading="lazy" src="${esc(thumbUrl(shot.src))}" alt="${esc(shotAlt(c.portal, mobile ? "mobile" : "desktop", c.week || state.week))}"${sizeAttrs(shotSize(c, mobile))} />`;
   // The cover (mouse and trackpad): at rest a frosted grey with the product's logo, from a tiny blurred greyscale copy of
   // the week's desktop screenshot; hover or keyboard focus shows the sharp screenshot, which stays in the DOM. Touch
-  // screens hide the cover in CSS and show the screenshot and its "Week of" label directly.
-  const week = c.week || state.week;
+  // screens hide the cover in CSS and show the screenshot directly. No week label on the thumbnail: the section heading
+  // and the card already name the week.
   // A light UI is inverted under the blur so its cover reads as dark as the others: the analysis's sampled colour
   // scheme decides; with none, the thumbnail's average luminance does once it loads (coverToneFromThumb).
   const scheme = c.metrics?.colorScheme;
@@ -640,7 +640,6 @@ function card(c) {
       <div class="cover-texture" aria-hidden="true"></div>
       <span class="cover-logo"><img src="${esc(logoUrl(c.slug))}" alt="${esc(byline(c))} logo" width="44" height="44" loading="lazy" decoding="async" /></span>
       <div class="cover-ui">${inner}</div>
-      <span class="cover-week" aria-hidden="true">Week of ${esc(shortWeekLabel(week))}</span>
       ${badge}
     </div>
     <div class="card-body">

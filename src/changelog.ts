@@ -22,8 +22,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     subtitle: "Each card opens on a calm grey cover with the product's logo; hover to see the screenshot",
     bullets: [
       { lead: "One look", text: "Each Library card now opens on a cover of dark reeded glass, finely ribbed with soft, uneven light, and the product's official logo on a white tile. Faint, blurred grey shapes of that week's screenshot show through." },
-      { lead: "The screenshot", text: "Hover a card, or move to it with the keyboard, and the cover fades to the sharp, full-colour screenshot with its week in the bottom-left corner. With reduced motion turned on, it swaps straight away." },
-      { lead: "On phones and tablets", text: "No cover: each card shows the sharp screenshot straight away, with its week in the bottom-left corner. Tap the card to open the product's page." },
+      { lead: "The screenshot", text: "Hover a card, or move to it with the keyboard, and the cover fades to the sharp, full-colour screenshot. With reduced motion turned on, it swaps straight away." },
+      { lead: "On phones and tablets", text: "No cover: each card shows the sharp screenshot straight away. Tap the card to open the product's page." },
+      { lead: "No week label", text: "The thumbnails carry no week label; the section heading and the card already name the week. The Sample and Capture failed badges stay in the top-left corner." },
       { lead: "Simpler cards", text: "Each card shows just the product's name, larger, with bigger text for the design analysis and the buttons. The company is still named for screen readers and search engines." },
       { lead: "Trademarks", text: "The footer now notes that product names and logos belong to their owners, and that the site is not affiliated with or endorsed by them." },
     ],
