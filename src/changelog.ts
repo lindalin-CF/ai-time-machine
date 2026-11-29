@@ -15,6 +15,19 @@ export const CHANGELOG_UTC_OFFSET = "-05:00";
 /** Decisions and releases, newest first. Each time is the first commit of that change (`git log --date=iso`). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    slug: "dark-grey-selections",
+    date: "2026-11-28",
+    time: "18:53",
+    title: "Dark Grey Selections",
+    subtitle: "Selected options are a softer dark grey; the hero banner stays near-black",
+    bullets: [
+      { lead: "Dark grey", text: "Selected portal chips, the active option of every toggle, the contact dialog's Open email app button and the short confirmations under screenshots now use a dark grey instead of near-black. Their text is still easy to read." },
+      { lead: "Clearer hover", text: "Hovering or pressing a selected option lightens it enough to see." },
+      { lead: "Hero unchanged", text: "The homepage hero banner keeps its near-black." },
+    ],
+    closing: "Open the Library and select a portal.",
+  },
+  {
     slug: "timeline-hero",
     date: "2026-11-21",
     time: "22:20",

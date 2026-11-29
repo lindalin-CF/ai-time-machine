@@ -6,7 +6,7 @@ import { openAnalytics, openSite, showCanvas } from './analytics-page';
 // product chip's fill and text (--selected-bg / --selected-fg). Inactive and disabled options, and the top nav's
 // current page (orange: "where you are"), keep their own looks.
 
-const DARK = 'rgb(11, 11, 12)'; // --ink-fill (--selected-bg)
+const DARK = 'rgb(41, 41, 42)'; // --ink-fill (--selected-bg)
 const TEXT = 'rgb(66, 50, 23)'; // --cf-text (text stays brown; only fills are ink)
 const CREAM = 'rgb(245, 241, 233)'; // --cf-bg-100
 const SOFT = 'rgb(111, 94, 71)'; // --cf-text-soft
