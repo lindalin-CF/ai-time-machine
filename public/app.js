@@ -640,7 +640,6 @@ function card(c) {
       <div class="cover-ui">${inner}</div>
       <span class="cover-week" aria-hidden="true">Week of ${esc(shortWeekLabel(week))}</span>
       ${badge}
-      <button type="button" class="cover-toggle" aria-pressed="false" aria-label="Show ${esc(c.portal)} UI">UI</button>
     </div>
     <div class="card-body">
       <div class="card-head">
@@ -1888,14 +1887,6 @@ document.addEventListener("load", (e) => {
   if (e.target instanceof HTMLImageElement && e.target.classList.contains("cover-frost")) coverToneFromThumb(e.target);
 }, true);
 
-// Touch screens: a card's UI toggle swaps its cover for the screenshot; the rest of the card still opens the product page.
-document.body.addEventListener("click", (e) => {
-  const t = e.target.closest(".cover-toggle");
-  if (!t) return;
-  const on = t.getAttribute("aria-pressed") !== "true";
-  t.setAttribute("aria-pressed", String(on));
-  t.closest(".cover").classList.toggle("is-revealed", on);
-});
 initDownloadAll();
 initDeviceToggle();
 initSearch();

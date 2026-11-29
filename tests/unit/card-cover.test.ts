@@ -39,6 +39,8 @@ describe('card cover assets and tokens', () => {
       if (file.endsWith('.svg')) {
         expect(buf.toString(), file).toMatch(/<svg[\s>]/);
         expect(buf.toString(), file).not.toMatch(/<script|\son\w+=/i);
+        // The tile is always white: a logo that follows the system theme draws white on white in dark mode (iPhone).
+        expect(buf.toString(), file).not.toMatch(/prefers-color-scheme|currentColor|light-dark\(/i);
       } else {
         const { width, height } = pngSize(buf);
         expect(Math.min(width, height), file).toBeGreaterThanOrEqual(SMALL_OK[slug] ?? 256);
@@ -103,8 +105,8 @@ describe('card cover (browser)', () => {
     expect(await shot.locator('.cover-logo img').getAttribute('alt')).toBe('ChatGPT by Co logo'); // the fixture's company
     expect(await shot.getAttribute('style')).toBeNull(); // no --portal-brand on the cover
     expect(await shot.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(41, 41, 42)');
-    // Visible text on the cover: nothing but the (hidden) week label and, on touch screens only, the UI toggle.
-    expect(await shot.locator('.cover-toggle').isVisible()).toBe(false);
+    // Visible text on the cover: nothing but the (hidden) week label. No UI toggle anywhere.
+    expect(await shot.locator('.cover-toggle, button').count()).toBe(0);
     expect(await shot.evaluate((el) => [...el.querySelectorAll('.cover-logo, .cover-glass')].map((n) => n.textContent!.trim()).join(''))).toBe('');
     await page.context().close();
   });
@@ -166,23 +168,21 @@ describe('card cover (browser)', () => {
     await page.context().close();
   });
 
-  it('touch screens: a UI toggle swaps the cover; the rest of the card still opens the product page', async () => {
+  it('touch screens: only the logo cover, no UI toggle; tapping the cover opens the product page', async () => {
     const page = await openSite(browser, '', { width: 390, height: 844, hasTouch: true, isMobile: true });
     await ready(page);
     const card = page.locator('#grid .card').first();
-    const toggle = card.locator('.cover-toggle');
-    expect(await toggle.isVisible()).toBe(true);
-    expect(await toggle.getAttribute('aria-label')).toBe('Show ChatGPT UI');
-    await toggle.tap();
-    await page.waitForTimeout(400);
-    expect(await toggle.getAttribute('aria-pressed')).toBe('true');
-    expect(await opacity(page, '.cover-ui')).toBe('1');
-    expect(new URL(page.url()).pathname).toBe('/');
-    // The cover itself is under the whole-card link.
+    expect(await card.locator('.cover-toggle').count()).toBe(0);
+    expect(await opacity(page, '.cover-logo')).toBe('1');
+    expect(await opacity(page, '.cover-ui')).toBe('0');
+    // The cover, logo included, is under the whole-card link, and a tap there navigates.
     await card.locator('.cover').scrollIntoViewIfNeeded();
     const box = (await card.locator('.cover').boundingBox())!;
-    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('a')?.getAttribute('href') ?? null, [box.x + box.width / 2, box.y + box.height - 10]);
-    expect(hit).toBe('/portals/chatgpt');
+    for (const [x, y] of [[box.x + box.width / 2, box.y + box.height / 2], [box.x + 20, box.y + box.height - 10]]) {
+      expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('a')?.getAttribute('href') ?? null, [x, y])).toBe('/portals/chatgpt');
+    }
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForURL((u) => u.pathname === '/portals/chatgpt');
     await page.context().close();
   });
 });

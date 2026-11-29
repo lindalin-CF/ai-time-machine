@@ -482,21 +482,14 @@ main{max-width:var(--maxw);margin:0 auto;padding:0 var(--page-gap) 64px}
 .cover-ui{inset:0;opacity:0}
 .cover-week{top:12px;left:12px;padding:4px 8px;border-radius:6px;font:500 12px/1.2 var(--font-sans);color:var(--ink-fill-fg);
   background:color-mix(in srgb,var(--cover-grey) 82%,transparent);backdrop-filter:blur(4px);opacity:0}
-.cover-toggle{display:none;top:10px;right:10px;z-index:1;min-width:44px;min-height:32px;padding:0 10px;border-radius:8px;
-  border:1px solid rgba(255,255,255,.22);background:color-mix(in srgb,var(--cover-grey) 72%,transparent);color:var(--ink-fill-fg);
-  font:600 12px/1 var(--font-sans);letter-spacing:.06em;backdrop-filter:blur(4px);cursor:pointer}
-.cover-toggle[aria-pressed="true"]{background:var(--ink-fill-fg);color:var(--ink-fill);border-color:var(--ink-fill-fg)}
-.cover-toggle:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .cover-frost,.cover-glass,.cover-logo,.cover-ui,.cover-week{transition:opacity .25s ease-out}
-.cover.is-revealed .cover-ui,.cover.is-revealed .cover-week,
+/* Touch screens show only the logo cover (no hover); tapping anywhere on the card opens the product page. */
 .card:has(:focus-visible) .cover-ui,.card:has(:focus-visible) .cover-week{opacity:1}
-.cover.is-revealed :is(.cover-frost,.cover-glass,.cover-logo),
 .card:has(:focus-visible) .cover :is(.cover-frost,.cover-glass,.cover-logo){opacity:0}
 @media(hover:hover) and (pointer:fine){
   .card:hover .cover-ui,.card:hover .cover-week{opacity:1}
   .card:hover .cover :is(.cover-frost,.cover-glass,.cover-logo){opacity:0}
 }
-@media(hover:none){.cover-toggle{display:block}}
 @media (prefers-reduced-motion:reduce){.cover-frost,.cover-glass,.cover-logo,.cover-ui,.cover-week{transition:none}}
 .badge{
   position:absolute;top:12px;left:12px;font-family:var(--font-mono);font-size:12px;
