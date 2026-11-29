@@ -25,12 +25,13 @@ function deviceToggle(testId: string) {
 test('Library and Collection device toggles stay visually consistent', async () => {
   await mount(`
     <div style="position:fixed;left:20px;top:20px">${deviceToggle('library-toggle')}</div>
-    <div style="position:fixed;left:20px;top:90px">${deviceToggle('collection-toggle')}</div>
+    <div style="position:fixed;left:20px;top:132px">${deviceToggle('collection-toggle')}</div>
   `);
 
   await expect(page.getByTestId('collection-toggle')).toMatchVisualDiff(
     page.getByTestId('library-toggle'),
-    // The test frame is scaled, so the two copies land on different sub-pixel offsets; with light text on the dark
+    // The test frame is scaled by 45/56, so the copies sit 112px apart (a whole number of device pixels) and round to
+    // the same size; even so, the copies land on different sub-pixel offsets; with light text on the dark
     // selected fill the text edges differ by a few anti-aliased pixels. Those are ignored; any other pixel still counts.
     { a11y: true, pixels: true, pixelOpts: { includeAA: false } },
   );
