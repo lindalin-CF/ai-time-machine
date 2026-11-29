@@ -136,24 +136,42 @@ describe('timeline hero (browser)', () => {
     await page.context().close();
   });
 
-  it('on phones sits between the stats and the title, three frames wide', async () => {
-    const page = await openSite(browser, '', { timeline: TIMELINE, width: 390, height: 844, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
-    await page.waitForFunction(() => document.querySelector('.hero-panel')?.getAttribute('data-timeline') === 'still');
-    const r = await page.evaluate(() => {
-      const b = (s: string) => document.querySelector(s)!.getBoundingClientRect();
-      const v = b('.tl-view'), f = document.querySelector('.tl-frame')!.getBoundingClientRect();
-      const gap = parseFloat(getComputedStyle(document.querySelector('.tl-track')!).columnGap);
-      return { below: b('.tl-view').top >= b('.stats').bottom, above: b('.hero-timeline').bottom <= b('.hero-title').top,
-        perView: (v.width - 36 + gap) / (f.width + gap) };
-    });
-    expect(r.below).toBe(true);
-    expect(r.above).toBe(true);
-    expect(r.perView).toBeCloseTo(3, 1);
+  // Phones have no strip: the Worker's <template> is never added to the page there, so nothing is built, laid out or
+  // run (no animation frames, no timers). Crossing 760px adds the strip and starts it, or takes it out and stops it.
+  it('on phones never builds or runs the strip, and adds or removes it across 760px', async () => {
+    const page = await openSite(browser, '', { timeline: TIMELINE, width: 390, height: 844, hasTouch: true, isMobile: true, reducedMotion: 'no-preference',
+      // Count the animation frames and timers public/timeline-hero.js asks for (by the script in the call stack).
+      initScript: `window.__tl = { raf: 0, timers: 0 };
+        const mine = () => /timeline-hero\.js/.test(new Error().stack || '');
+        const raf = window.requestAnimationFrame.bind(window), st = window.setTimeout.bind(window);
+        window.requestAnimationFrame = (f) => { if (mine()) window.__tl.raf++; return raf(f); };
+        window.setTimeout = (f, ms, ...a) => { if (mine()) window.__tl.timers++; return st(f, ms, ...a); };` });
+    await page.waitForSelector('#grid > *');
+    await page.waitForTimeout(800);
+    const phone = () => page.evaluate(() => ({
+      strips: document.querySelectorAll('.hero-timeline').length, frames: document.querySelectorAll('.tl-frame').length,
+      mode: document.querySelector('.hero-panel')!.getAttribute('data-timeline'), template: !!document.getElementById('heroTimeline'),
+      ...(window as unknown as { __tl: { raf: number; timers: number } }).__tl,
+    }));
+    expect(await phone()).toEqual({ strips: 0, frames: 0, mode: null, template: true, raf: 0, timers: 0 });
+    // Up to a tablet: the strip comes in and runs.
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.waitForFunction(() => document.querySelector('.hero-panel')?.getAttribute('data-timeline') === 'running');
+    expect(await page.evaluate(() => document.querySelectorAll('.tl-frame:not([aria-hidden])').length)).toBe(6);
+    // Back to a phone: it goes, and nothing of it keeps running.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => page.evaluate(() => document.querySelectorAll('.tl-frame').length)).toBe(0);
+    const before = await phone();
+    await page.waitForTimeout(500);
+    const after = await phone();
+    expect(after.mode).toBeNull();
+    expect(after.raf).toBe(before.raf);
+    expect(after.timers).toBe(before.timers);
     await page.context().close();
   });
 
   // The black panel has no dark inset around it: its edges are the filter bar's and the grid's; the strip stays off the type.
-  it.each([[360, 740], [390, 844], [768, 1000], [1024, 900], [1280, 800], [1280, 900], [1440, 760], [1920, 1080]])('at %ix%ipx the panel lines up with the filter bar and the strip stays clear of the text', async (width, height) => {
+  it.each([[768, 1000], [1024, 900], [1280, 800], [1280, 900], [1440, 760], [1920, 1080]])('at %ix%ipx the panel lines up with the filter bar and the strip stays clear of the text', async (width, height) => {
     const page = await openSite(browser, '', { timeline: TIMELINE, width, height, reducedMotion: 'reduce' });
     await page.waitForFunction(() => document.querySelector('.hero-panel')?.getAttribute('data-timeline') === 'still');
     await page.waitForSelector('#grid > *');
@@ -267,14 +285,13 @@ describe('hero copy lined up with the timeline (browser)', () => {
     await page.context().close();
   });
 
-  // Phones: the stacked layout, not moved by public/hero-align.js (spacing: the "phone hero" test below).
-  it.each([[360, 740], [390, 844]])('at %ix%ipx keeps the stacked phone layout in place', async (width, height) => {
+  // Phones: no strip, and the copy is not moved by public/hero-align.js (spacing: the "phone hero" test below).
+  it.each([[360, 740], [390, 844]])('at %ix%ipx leaves the phone copy where the layout puts it', async (width, height) => {
     const page = await openSite(browser, '', { timeline: TIMELINE, width, height, reducedMotion: 'reduce' });
-    await page.waitForFunction(() => document.querySelector('.hero-panel')?.getAttribute('data-timeline') === 'still');
-    const r = await measure(page);
-    expect(r.phone).toBe(true);
-    expect(r.clear).toBe(true);
+    await page.waitForSelector('#grid > *');
+    await page.evaluate(() => document.fonts.ready);
     expect(await page.locator('.hero-copy').evaluate((c) => getComputedStyle(c).transform)).toBe('none');
+    expect(await page.locator('.hero-panel').evaluate((p) => (p as HTMLElement).dataset.copyDrop)).toBeUndefined();
     await page.context().close();
   });
 });
@@ -299,7 +316,7 @@ describe('timeline speed by screen size (browser)', () => {
   }));
   const running = (page: Page) => page.waitForFunction(() => document.querySelector('.hero-panel')?.getAttribute('data-timeline') === 'running');
 
-  it.each([[1280, 800, 3000], [1024, 900, 4500], [768, 1000, 4500], [390, 844, 5000]])('at %ix%ipx a frame takes %ims', async (width, height, ms) => {
+  it.each([[1280, 800, 3000], [1024, 900, 4500], [768, 1000, 4500]])('at %ix%ipx a frame takes %ims', async (width, height, ms) => {
     const page = await openSite(browser, '', { timeline: TIMELINE, width, height, reducedMotion: 'no-preference', ...(width <= 760 ? { hasTouch: true, isMobile: true } : {}) });
     await running(page);
     await page.waitForTimeout(1700); // past the 1.5s hold at rest
@@ -394,43 +411,52 @@ describe('hero layout: page gaps, vertical balance and the loop seam (browser)',
     await page.context().close();
   });
 
-  // Phones: no centring, the panel hugs its content. 18px padding above the stats and at the sides, 28px from the stats
-  // to the week labels, about 64px from the frames to the title's cap tops and 48px under the sub's last line of text;
-  // stats, timeline, title and sub in that order. The strip's ends fade out.
-  it.each([[360, 740], [390, 844], [430, 932]])('at %ix%ipx the phone hero hugs its content with room around the copy', async (width, height) => {
-    const page = await openSite(browser, '', { timeline: TIMELINE, width, height, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
-    await page.waitForFunction(() => document.querySelector('.hero-panel')?.getAttribute('data-timeline') === 'still');
+  // Phones: the title and the sub only, still. No stats, no strip; the panel hugs the copy with about 28px of room
+  // around its ink (the title's cap tops, the sub's last line of text, the title's left edge), so the pair is centred.
+  // No title rise, word wave, annotations or moving grain, even without reduced motion.
+  it.each([[360, 740], [390, 844], [430, 932]])('at %ix%ipx the phone hero is the title and sub, still, with even room around them', async (width, height) => {
+    const page = await openSite(browser, '', { timeline: TIMELINE, width, height, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });
+    await page.waitForSelector('#grid > *');
     await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(400);
     const r = await page.evaluate(() => {
       const b = (s: string) => document.querySelector(s)!.getBoundingClientRect();
       const cx = document.createElement('canvas').getContext('2d')!;
       const fontOf = (el: Element) => { const cs = getComputedStyle(el); return `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; };
-      const p = b('.hero-panel'), dt = b('.stat dt'), s = b('.stats');
+      const p = b('.hero-panel');
       const bases = [...document.querySelectorAll('.title-base')].map((e) => e.getBoundingClientRect().bottom);
       cx.font = fontOf(document.querySelector('.title-line')!);
       const capTop = bases[0] - cx.measureText('AI Interface').actualBoundingBoxAscent;
       cx.font = fontOf(document.querySelector('.hero-sub')!);
-      const subInk = b('.sub-base').bottom + cx.measureText('compare layout, hierarchy and colour for your next design.').actualBoundingBoxDescent;
-      const f = b('.tl-track > .tl-frame:not([aria-hidden]) .tl-screen'), l = b('.tl-track > .tl-frame:not([aria-hidden]) .tl-label');
-      const order = ['.stats', '.tl-view', '.hero-title', '.hero-sub'].map((x) => b(x));
-      return { top: dt.top - p.top, side: dt.left - p.left, right: p.right - s.right, labels: l.top - s.bottom,
-        framesToTitle: capTop - f.bottom, belowSub: p.bottom - subInk, mask: getComputedStyle(document.querySelector('.tl-view')!).maskImage,
-        ordered: order.every((o, i) => i === 0 || o.top >= order[i - 1].bottom) };
+      const subInk = b('.sub-base').bottom + cx.measureText('for your next design.').actualBoundingBoxDescent;
+      const hero = [...document.querySelectorAll('.hero *')];
+      return { top: capTop - p.top, bottom: p.bottom - subInk, left: b('.hero-title').left - p.left, right: p.right - b('.hero-sub').right,
+        stats: getComputedStyle(document.querySelector('.stats')!).display, strip: document.querySelectorAll('.hero .tl-frame').length,
+        moving: document.getAnimations().filter((a) => hero.includes((a.effect as KeyframeEffect).target as Element)).map((a) => (a as CSSAnimation).animationName),
+        lineTransform: getComputedStyle(document.querySelector('.title-line')!).transform,
+        tags: [...document.querySelectorAll('.hero-sub .ann')].every((a) => getComputedStyle(a).display === 'none'),
+        annot: document.querySelector('.hero-sub')!.classList.contains('annot'), overflow: document.documentElement.scrollWidth > innerWidth };
     });
-    expect(r.side).toBeCloseTo(18, 0);
-    expect(Math.abs(r.top - r.side)).toBeLessThanOrEqual(2);
-    expect(Math.abs(r.right - r.side)).toBeLessThanOrEqual(2);
-    expect(r.labels).toBeCloseTo(28, 0);
-    expect(Math.abs(r.framesToTitle - 64)).toBeLessThanOrEqual(3);
-    expect(Math.abs(r.belowSub - 48)).toBeLessThanOrEqual(2);
-    expect(r.mask).toContain('26px');
-    expect(r.ordered).toBe(true);
+    expect(Math.abs(r.top - 28)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(r.bottom - 28)).toBeLessThanOrEqual(1.5);
+    expect(r.left).toBeCloseTo(28, 0);
+    expect(r.right).toBeGreaterThanOrEqual(28);
+    expect(r.stats).toBe('none');
+    expect(r.strip).toBe(0);
+    expect(r.moving).toEqual([]);
+    expect(r.lineTransform).toBe('none');
+    expect(r.tags).toBe(true);
+    expect(r.annot).toBe(false);
+    expect(r.overflow).toBe(false);
+    // Hovering the sub doesn't start the annotations either.
+    await page.dispatchEvent('.hero-sub', 'mouseenter');
+    expect(await page.evaluate(() => document.querySelector('.hero-sub')!.classList.contains('annot'))).toBe(false);
     await page.context().close();
   });
 
   // The loop's seam: right of every latest week there is an empty slot before the oldest week starts again, and
   // everywhere else frames sit one gap apart.
-  it.each([[1280, 800], [1024, 900], [390, 844]])('at %ix%ipx nothing sits right of the latest week without the break', async (width, height) => {
+  it.each([[1280, 800], [1024, 900]])('at %ix%ipx nothing sits right of the latest week without the break', async (width, height) => {
     const page = await openSite(browser, '', { timeline: TIMELINE, width, height, reducedMotion: 'no-preference', ...(width <= 760 ? { hasTouch: true, isMobile: true } : {}) });
     await page.waitForFunction(() => document.querySelector('.hero-panel')?.getAttribute('data-timeline') === 'running');
     const samples: { seams: number[]; others: number[]; w: number; gap: number; fadeOut: string; fadeIn: string }[] = [];

@@ -162,5 +162,14 @@ export function timelineHtml(t: HeroTimeline): string {
     + `<div class="tl-view"><div class="tl-track">${frames.join("")}</div></div><span class="tl-tip" aria-hidden="true"></span></div>`;
 }
 
+/**
+ * What the Worker puts in the slot: the strip inside a <template>, so phones never build it, lay it out or read its
+ * frames. public/timeline-hero.js adds it to the page on wider screens (it sits in its own grid cell, so nothing else
+ * moves), and adds or removes it when the window crosses 760px: phones (<= 760px) have no strip at all.
+ */
+export function timelineSlotHtml(t: HeroTimeline): string {
+  return `<template id="heroTimeline">${timelineHtml(t)}</template>`;
+}
+
 /** The static page's empty slot for the strip (public/index.html), which the Worker fills. */
 export const TIMELINE_SLOT = '<div class="hero-timeline" hidden></div>';

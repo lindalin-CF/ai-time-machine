@@ -103,15 +103,17 @@ test('Mobile top menu keeps Library and Collection on one row', async () => {
 // The homepage hero (public/index.html) with a timeline strip as the Worker renders it (tests/unit/timeline-fixture.ts),
 // without its script: the still strip, the latest week locked at the right end. Animations are off so the title and
 // subtitle are in their final place. public/hero-align.js runs, so the title's last baseline sits on the frames' bottom
-// edge above phone width. Baselines: tests/visual/__screenshots__ (one per width).
+// edge above phone width; phones show the title and sub only. Baselines: tests/visual/__screenshots__ (one per width).
 import indexHtml from '../../public/index.html?raw';
 import heroAlign from '../../public/hero-align.js?raw';
-import { TIMELINE } from '../unit/timeline-fixture';
+import { TIMELINE, TIMELINE_DATA } from '../unit/timeline-fixture';
+import { timelineHtml } from '../../src/wireframe';
 
 test.each([[390, 844], [1024, 900], [1280, 800]])('Homepage hero at %ipx', async (width, height) => {
   await page.viewport(width, height);
   const hero = indexHtml.match(/<section class="hero"[\s\S]*?<\/section>/)![0]
-    .replace('<div class="hero-timeline" hidden></div>', TIMELINE)
+    // Above 760px public/timeline-hero.js adds the strip from the Worker's <template>; phones keep only the template.
+    .replace('<div class="hero-timeline" hidden></div>', width > 760 ? timelineHtml(TIMELINE_DATA) : TIMELINE)
     .replace(/(<dd data-stat="screenshots">)–/, '$1217').replace(/(<dd data-stat="portals">)–/, '$115').replace(/(<dd data-stat="weeks">)–/, '$115');
   // The final frame of the entrance animations, as styles.css shows it with reduced motion.
   const still = '*,*::before,*::after{animation:none!important;transition:none!important}'

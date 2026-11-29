@@ -2,7 +2,7 @@ import type { Env } from "./types";
 import { statsPayload, capturesPayload, cached } from "./api";
 import { latestWeek, listWeeks, notHeld } from "./db";
 import { weekDigests } from "./weeks";
-import { wireframe, timelineHtml, TIMELINE_SLOT, type HeroTimeline, type TimelineFrame } from "./wireframe";
+import { wireframe, timelineSlotHtml, TIMELINE_SLOT, type HeroTimeline, type TimelineFrame } from "./wireframe";
 import { esc, jsonLdScript, ORIGIN, FEED_URL, FEED_DESCRIPTION, SITE_PERSON, LICENSE_URL } from "./portal-page";
 import { SYSTEM_TEST_WEEKS, isPublishedAnalysis } from "./analysis";
 import { consentMode, withConsentAttr } from "./consent";
@@ -59,7 +59,7 @@ export function renderHomepage(html: string, stats: Stats, latest: Captures, cov
     .join("");
   return html
     .replace(/(<dd data-stat="(screenshots|portals|weeks)">)–(<\/dd>)/g, (_, open: string, key: keyof Stats, close: string) => `${open}${stats[key]}${close}`)
-    .replace(TIMELINE_SLOT, () => (timeline ? timelineHtml(timeline) : TIMELINE_SLOT))
+    .replace(TIMELINE_SLOT, () => (timeline ? timelineSlotHtml(timeline) : TIMELINE_SLOT))
     .replace('<h2 id="weekHeading">Loading…</h2>', `<h2 id="weekHeading">${esc(heading)}</h2>`)
     // The heading's week links to its digest; public/app.js points it at the week picked later.
     .replace('<a class="btn-secondary" id="weekDigest" href="/weeks" hidden>', () => latest?.week ? `<a class="btn-secondary" id="weekDigest" href="/weeks/${esc(latest.week)}">` : '<a class="btn-secondary" id="weekDigest" href="/weeks" hidden>')

@@ -15,6 +15,19 @@ export const CHANGELOG_UTC_OFFSET = "-05:00";
 /** Decisions and releases, newest first. Each time is the first commit of that change (`git log --date=iso`). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    slug: "still-phone-hero",
+    date: "2026-11-29",
+    time: "11:21",
+    title: "A Still, Simple Hero on Phones",
+    subtitle: "On phones the banner shows just the title and the line under it, with nothing moving",
+    bullets: [
+      { lead: "Title and sub only", text: "On phones the dark banner now holds only the title and its subtitle, with even room around them. The Screenshots, Portals and Weeks numbers are left out there." },
+      { lead: "No timeline", text: "The strip of weekly wireframes isn't shown on phones, and phones never build or run it. Tablets and desktops keep it." },
+      { lead: "Nothing moves", text: "On phones the title and subtitle appear in place: no rising title, no word-by-word wave and no keyword tags." },
+    ],
+    closing: "Open the Library on your phone.",
+  },
+  {
     slug: "card-covers",
     date: "2026-11-28",
     time: "19:24",

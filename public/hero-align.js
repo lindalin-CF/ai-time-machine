@@ -6,18 +6,19 @@
 // Baselines come from zero-size marks (.title-base at the end of each title line, .sub-base at the end of the sub);
 // how far the glyphs reach above or below a baseline is measured in that text's own font (canvas measureText). It
 // measures again when the panel or the copy changes size (a resize, the web font arriving). Both moves are
-// transforms, so nothing is laid out again and nothing shifts. The stats stay at the top; phones keep their stacked
-// layout. The copy never leaves the panel's padding and the timeline's week labels never go above the stats.
+// transforms, so nothing is laid out again and nothing shifts. The stats stay at the top; phones (no stats, no
+// strip) keep the copy where the layout puts it. The copy never leaves the panel's padding and the timeline's week labels never go above the stats.
 (() => {
   const panel = document.querySelector(".hero-panel");
   const copy = panel?.querySelector(".hero-copy");
   const marks = copy ? [...copy.querySelectorAll(".title-base")] : [];
   const subMark = copy?.querySelector(".hero-sub .sub-base");
-  const timeline = panel?.querySelector(".hero-timeline:not([hidden])");
   const stats = panel?.querySelector(".stats");
-  // A real frame, looked up each time: public/timeline-hero.js adds and removes the strip's copies.
-  const frame = () => timeline?.querySelector(".tl-track > .tl-frame:not([aria-hidden])");
-  if (marks.length < 2 || !subMark || !stats || !frame()) return;
+  // Looked up each time: public/timeline-hero.js adds the strip above 760px and takes it out on phones, and adds and
+  // removes the strip's copies.
+  const strip = () => panel.querySelector(".hero-timeline:not([hidden])");
+  const frame = () => strip()?.querySelector(".tl-track > .tl-frame:not([aria-hidden])");
+  if (marks.length < 2 || !subMark || !stats) return;
   const words = [...copy.querySelectorAll(".hero-sub .w")];
   const phone = matchMedia("(max-width:760px)");
   /** The vertical translation an element's computed transform applies (0 for none). */
@@ -43,8 +44,9 @@
   }
 
   function align() {
-    if (phone.matches) { move(copy, 0); move(timeline, 0); delete panel.dataset.copyDrop; return; }
-    const tc = ty(copy), tt = ty(timeline), f = frame();
+    const timeline = strip(), f = frame();
+    if (phone.matches || !f) { move(copy, 0); if (timeline) move(timeline, 0); delete panel.dataset.copyDrop; return; }
+    const tc = ty(copy), tt = ty(timeline);
     const first = baseline(marks[0], ".title-line", tc), last = baseline(marks[marks.length - 1], ".title-line", tc);
     const capTop = first - ink(marks[0].closest(".title-line"), "AI Interface").up;
     const sub = subMark.closest(".hero-sub");
@@ -70,6 +72,7 @@
   new ResizeObserver(align).observe(panel);
   new ResizeObserver(align).observe(copy);
   phone.addEventListener("change", align);
+  panel.addEventListener("hero-timeline", align);
   document.fonts?.ready.then(align);
   document.fonts?.addEventListener?.("loadingdone", align);
 })();

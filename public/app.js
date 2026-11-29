@@ -110,7 +110,8 @@ function showStats() {
 }
 
 // The hero's three numbers count up from 0 once per page load, when /api/stats arrives (boot() is the only caller).
-// With reduced motion, or with the hero already out of view, they show the final values straight away.
+// With reduced motion, or with the hero already out of view, they show the final values straight away; on phones the
+// stats aren't shown (styles.css), so they are set without counting.
 function renderStats(s) {
   const hero = document.querySelector(".hero")?.getBoundingClientRect();
   const animate = !window.matchMedia("(prefers-reduced-motion:reduce)").matches &&
@@ -120,7 +121,7 @@ function renderStats(s) {
     if (!el) return;
     const target = Number(s[key] || 0);
     // Past styles.css's 3s fallback the page's numbers are already showing: don't take them back to 0.
-    if (animate && getComputedStyle(el).visibility !== "visible") countUp(el, target, i * 100);
+    if (animate && el.getClientRects().length && getComputedStyle(el).visibility !== "visible") countUp(el, target, i * 100);
     else el.textContent = String(target);
     el.setAttribute("data-counted", "");
   });
@@ -897,11 +898,13 @@ function initHeroAnnotations() {
   if (!sub) return;
 
   const reduced = window.matchMedia("(prefers-reduced-motion:reduce)");
+  // Phones have a still hero: the annotations never play there (styles.css hides them too).
+  const phone = window.matchMedia("(max-width:760px)");
   const PLAY_MS = 4800; // last annotation starts at 3s and runs 1.7s
   let playingUntil = 0;
 
   const play = () => {
-    if (reduced.matches || Date.now() < playingUntil) return;
+    if (reduced.matches || phone.matches || Date.now() < playingUntil) return;
     playingUntil = Date.now() + PLAY_MS;
     // Removing the class and forcing a reflow restarts the keyframes.
     sub.classList.remove("annot");
@@ -915,7 +918,7 @@ function initHeroAnnotations() {
   // finished (the animation is gone), play() runs at once.
   const words = [...sub.querySelectorAll(".w")];
   const wordIn = words.at(-1)?.getAnimations().find((a) => a.animationName === "word-in");
-  if (wordIn) {
+  if (phone.matches) { /* no timer on phones */ } else if (wordIn) {
     const t = wordIn.effect.getComputedTiming();
     setTimeout(play, Math.max(0, t.delay + t.duration * 0.55 - (wordIn.currentTime ?? 0)));
   } else play();

@@ -1,6 +1,6 @@
-// A hero timeline strip as the Worker renders it (src/wireframe.ts timelineHtml), for the browser tests: six weeks of
+// A hero timeline strip as the Worker renders it (src/wireframe.ts timelineSlotHtml: a <template> added on non-phones), for the browser tests: six weeks of
 // a made-up product whose message box moves up from the fourth week (y 400 -> 300) and whose sidebar narrows in the last.
-import { timelineHtml, type HeroTimeline, type Wireframe } from '../../src/wireframe';
+import { timelineSlotHtml, type HeroTimeline, type Wireframe } from '../../src/wireframe';
 
 const frame = (inputY: number, sidebarW: number, cards: number): Wireframe => ({
   sidebar: [0, 0, sidebarW, 800], topbar: null, heading: [500, inputY - 70, 280, 30],
@@ -12,4 +12,4 @@ export const TIMELINE_DATA: HeroTimeline = {
   slug: 'chatgpt', name: 'ChatGPT',
   frames: WEEKS.map((week, i) => ({ week, n: 10 + i, label: LABELS[i], boxes: frame(i < 3 ? 400 : 300, i < 5 ? 260 : 200, i < 2 ? 0 : 2) })),
 };
-export const TIMELINE = timelineHtml(TIMELINE_DATA);
+export const TIMELINE = timelineSlotHtml(TIMELINE_DATA);

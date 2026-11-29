@@ -698,40 +698,28 @@ html[data-view="compare"] .topnav-link[data-nav="compare"]{color:var(--brand-tex
 
 
   .hero{margin-top:6px;margin-bottom:24px;padding:16px 0 14px}
-  /* Phone layout: stats on top, the timeline in a band under them (three frames wide), then the copy. The type layer
-     is in the flow here and the panel hugs it: no minimum height and no centring, so long copy grows the panel
-     instead of being clipped. 18px padding above the stats and at the sides; more room around the copy: about 64px
-     from the frames to the title's cap tops and 48px under the sub's last line. */
+  /* Phone hero: the title and the sub only, still. No stats, no timeline (public/timeline-hero.js never adds it here),
+     no title rise, word wave, annotations or moving grain. The type layer is in the flow and the panel hugs it, so long
+     copy grows the panel instead of being clipped; the padding is set so the ink (the title's cap tops, the sub's last
+     line of text) sits about 28px from every edge, which also centres the pair vertically. */
   .hero-panel{
     aspect-ratio:auto;
     min-height:0;
     display:grid;
   }
+  .hero-grain{animation:none}
   .hero-layer{
     position:relative;
     inset:auto;
     grid-template-columns:minmax(0,1fr);
-    grid-template-rows:auto auto auto; /* row 2 is the timeline's band */
-    align-content:start;
-    padding:18px 18px 47px;
-    gap:22px;
+    grid-template-rows:auto;
+    padding:var(--phone-pad-t) 28px var(--phone-pad-b);
+    --phone-pad-t:24px;--phone-pad-b:27px; /* 28px less the room the line boxes leave above the cap tops / below the sub's ink */
+    gap:0;
   }
-  .stats{
-    grid-column:1;
-    grid-row:1;
-    justify-self:stretch;
-    display:grid;
-    grid-template-columns:repeat(3,minmax(0,1fr));
-    grid-template-rows:auto auto;
-    grid-auto-flow:column; /* labels share row 1, numbers share row 2, so the numbers line up even if a label wraps */
-    gap:0 14px;
-  }
-  .stat{display:contents}
-  .stat dt{font-size:12px;letter-spacing:.04em;white-space:nowrap}
-  .stat dd{font-size:20px}
+  .stats{display:none}
   .hero-copy{
-    grid-row:3;
-    margin-top:24px;
+    grid-row:1;
     gap:14px;
   }
   .hero-title{
@@ -744,6 +732,8 @@ html[data-view="compare"] .topnav-link[data-nav="compare"]{color:var(--brand-tex
     font-size:14px;
     line-height:1.22;
   }
+  .title-line,.hero-sub .w{animation:none;transform:none;will-change:auto}
+  .hero-sub .ann{display:none}
 
   .chip{
     flex:0 0 auto;
@@ -791,18 +781,9 @@ html[data-view="compare"] .topnav-link[data-nav="compare"]{color:var(--brand-tex
 
   .voice-panel{width:calc(100vw - 32px)} /* position and size on phones: public/voice.js */
 }
-/* Phones: the strip runs edge to edge of the panel, three frames between its 18px paddings. */
-@media(max-width:760px){
-  .hero-timeline{grid-column:1;grid-row:2;align-self:center;margin:0 -18px;padding-bottom:0;
-    --tl-pad:18px;--tl-gap:12px;--tl-w:calc((100vw - 2 * var(--page-gap) - 36px - 2 * var(--tl-gap)) / 3)} /* the panel is 100vw less the page's side gaps */
-  /* A soft fade at both ends, so frames entering and leaving don't look cut off. */
-  .tl-view{-webkit-mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent)}
-}
-
 @media(max-width:420px){
   .topbar{flex-direction:column;align-items:flex-start}
   .topnav{width:100%;justify-content:flex-start}
-  .stats{column-gap:10px}
   .hero-title{font-size:clamp(34px,10.5vw,46px)}
   .collection-grid{grid-template-columns:1fr}
 }

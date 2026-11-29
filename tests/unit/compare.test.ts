@@ -114,8 +114,9 @@ describe('homepage hero (browser)', () => {
     }
   });
 
-  it('keeps every tag inside the panel, including when its keyword starts a line (360px)', async () => {
-    for (const width of [1280, 760, 390, 360]) {
+  // Phones (<= 760px) never show the tags (a still hero): 761px is the narrowest screen that plays them.
+  it('keeps every tag inside the panel, including when its keyword starts a line (761px)', async () => {
+    for (const width of [1280, 1024, 810, 761]) {
       const page = await openSite(browser, '', { width });
       await page.locator('.hero-sub.annot').waitFor({ state: 'attached', timeout: 5000 });
       const outside = await page.evaluate(() => {

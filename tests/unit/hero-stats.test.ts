@@ -4,7 +4,7 @@ import { openSite } from './analytics-page';
 
 // The hero's three stats count up from 0 when /api/stats arrives (public/app.js renderStats): they end at the API's
 // values, nothing moves while they count, screen readers get only the final values, reduced motion and a hero already
-// out of view skip the count, and it runs once per page load.
+// out of view skip the count, and it runs once per page load. Phones (<= 760px) don't show the stats: no count there.
 
 const STATS = { screenshots: 1234, portals: 17, weeks: 9 };
 const FINAL = ['1234', '17', '9'];
@@ -47,7 +47,7 @@ describe('hero stats count-up', () => {
   beforeAll(async () => { browser = await chromium.launch(); });
   afterAll(async () => { await browser?.close(); });
 
-  it.each([[1280], [700], [390]])('at %ipx counts from 0 up to the exact API values, without moving anything', async (width) => {
+  it.each([[1280], [810]])('at %ipx counts from 0 up to the exact API values, without moving anything', async (width) => {
     const page = await openSite(browser, '', { width, stats: STATS, initScript: RECORD, reducedMotion: 'no-preference' });
     await settled(page);
     await page.waitForTimeout(100);
@@ -116,6 +116,15 @@ describe('hero stats count-up', () => {
     const frames = await seen(page);
     expect(frames.length).toBeGreaterThan(0);
     expect(frames.every((f) => f.shown.join() === FINAL.join())).toBe(true);
+    await page.context().close();
+  });
+
+  it.each([[700], [390]])('at %ipx (a phone) hides the stats and sets them without counting', async (width) => {
+    const page = await openSite(browser, '', { width, stats: STATS, initScript: RECORD, reducedMotion: 'no-preference', statsDelay: 300 });
+    await counted(page);
+    expect(await page.locator('#stats').evaluate((el) => getComputedStyle(el).display)).toBe('none');
+    expect(await page.locator('[data-stat]').allTextContents()).toEqual(FINAL);
+    expect(await page.locator('.stat-count').count()).toBe(0);
     await page.context().close();
   });
 
