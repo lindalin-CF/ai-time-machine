@@ -5,7 +5,8 @@ import { deflateSync } from 'node:zlib';
 import { openSite } from './analytics-page';
 
 // Library card covers (public/app.js card(), public/styles.css "Card covers"): a frosted grey cover with the product's
-// official logo at rest; the sharp screenshot on hover, keyboard focus or the touch UI toggle.
+// official logo at rest, on mouse and trackpad screens; the sharp screenshot on hover or keyboard focus. Touch screens:
+// no cover, the screenshot directly.
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url));
 const APP_JS = read('public/app.js').toString();
@@ -48,28 +49,35 @@ describe('card cover assets and tokens', () => {
     }
   });
 
-  it('the cover base is --cover-grey (the ink fill) under dark reeded glass', () => {
-    expect(STYLES).toContain('--cover-grey:var(--ink-fill);');
-    expect(STYLES).toMatch(/\.shot\.cover\{background:var\(--cover-grey\)/);
-    // Reeded glass: ribs sized by --cover-rib, a dark vignette, light pools (::before), grain (::after).
-    expect(STYLES).toContain('--cover-rib:4px;');
+  it('shared cover tokens: --cover-bg one step darker than the ink fill, the glass gradient, one texture layer at .7', () => {
+    expect(STYLES).toContain('--cover-bg:#1f1f20;');
+    expect(STYLES).toContain('--cover-glass-from:rgba(31,31,32,.55);');
+    expect(STYLES).toContain('--cover-glass-to:rgba(31,31,32,.78);');
+    expect(STYLES).toContain('--cover-texture-opacity:.7;');
+    expect(STYLES).not.toMatch(/--cover-\w+:var\(--ink-fill/); // separate from the ink fill, so chips and toggles keep #29292a
+    expect(STYLES).toMatch(/\.shot\.cover\{background:var\(--cover-bg\)/);
     const glass = STYLES.match(/\.cover-glass\{[^}]*\}/)![0];
-    expect(glass).toContain('repeating-linear-gradient(90deg,rgba(0,0,0,.26) 0px,rgba(255,255,255,.07) calc(var(--cover-rib) / 3),rgba(255,255,255,.02) calc(var(--cover-rib) * 2 / 3),rgba(0,0,0,.20) var(--cover-rib))');
-    expect(glass).toContain('radial-gradient(140% 120% at 50% 45%,rgba(0,0,0,0) 60%,rgba(0,0,0,.28) 100%)');
+    expect(glass).toContain('background:linear-gradient(180deg,var(--cover-glass-from),var(--cover-glass-to))');
     expect(glass).toContain('box-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 0 0 1px rgba(255,255,255,.03)');
-    const pools = STYLES.match(/\.cover-glass::before\{[^}]*\}/)![0];
+    // Texture: ribs sized by --cover-rib and a vignette, light pools (::before), grain (::after), all at one opacity.
+    expect(STYLES).toContain('--cover-rib:4px;');
+    const tex = STYLES.match(/\.cover-texture\{[^}]*\}/)![0];
+    expect(tex).toContain('opacity:var(--cover-texture-opacity)');
+    expect(tex).toContain('repeating-linear-gradient(90deg,rgba(0,0,0,.26) 0px,rgba(255,255,255,.07) calc(var(--cover-rib) / 3),rgba(255,255,255,.02) calc(var(--cover-rib) * 2 / 3),rgba(0,0,0,.20) var(--cover-rib))');
+    expect(tex).toContain('radial-gradient(140% 120% at 50% 45%,rgba(0,0,0,0) 60%,rgba(0,0,0,.28) 100%)');
+    const pools = STYLES.match(/\.cover-texture::before\{[^}]*\}/)![0];
     expect(pools).toContain('left:-35%;top:-75%;width:130%;height:130%');
     expect(pools).toContain('transform:rotate(-10deg);filter:blur(18px)');
     expect(pools.match(/radial-gradient\(/g)).toHaveLength(4);
-    expect(STYLES).toMatch(/filter:grayscale\(1\) contrast\(\.85\) brightness\(\.2\) blur\(18px\);opacity:\.5/);
-    // A light UI is inverted before greyscale and blur.
-    expect(STYLES).toContain('.cover.cover-light .cover-frost{filter:invert(1) grayscale(1) contrast(.85) brightness(.2) blur(18px)}');
-    const grain = STYLES.match(/\.cover-glass::after\{[^}]*\}/)![0];
+    const grain = STYLES.match(/\.cover-texture::after\{[^}]*\}/)![0];
     expect(grain).toContain('opacity:.35;mix-blend-mode:overlay');
     expect(grain).toMatch(/feTurbulence type='fractalNoise' baseFrequency='\.95' numOctaves='3'/);
     expect(grain).toContain('160px 160px');
+    expect(STYLES).toMatch(/filter:grayscale\(1\) contrast\(\.85\) brightness\(\.2\) blur\(18px\);opacity:\.5/);
+    // A light UI is inverted before greyscale and blur.
+    expect(STYLES).toContain('.cover.cover-light .cover-frost{filter:invert(1) grayscale(1) contrast(.85) brightness(.2) blur(18px)}');
     // No image assets: every url() in the cover CSS is an inline data: URI.
-    const block = STYLES.slice(STYLES.indexOf('/* Card covers.'), STYLES.indexOf('.cover-logo{'));
+    const block = STYLES.slice(STYLES.indexOf('/* Card covers'), STYLES.indexOf('.cover-logo{'));
     for (const u of block.match(/url\(([^)]*)\)/g) ?? []) expect(u).toMatch(/^url\("data:|^url\(%23/);
   });
 
@@ -104,10 +112,13 @@ describe('card cover (browser)', () => {
     expect(await shot.locator('.cover-logo img').getAttribute('src')).toBe('/logos/chatgpt.svg');
     expect(await shot.locator('.cover-logo img').getAttribute('alt')).toBe('ChatGPT by Co logo'); // the fixture's company
     expect(await shot.getAttribute('style')).toBeNull(); // no --portal-brand on the cover
-    expect(await shot.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(41, 41, 42)');
+    expect(await shot.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(31, 31, 32)'); // --cover-bg
+    expect(await opacity(page, '.cover-texture')).toBe('0.7');
+    // The ink fill is unchanged: the selected chip stays #29292a.
+    expect(await page.locator('.chip[aria-pressed="true"]').first().evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(41, 41, 42)');
     // Visible text on the cover: nothing but the (hidden) week label. No UI toggle anywhere.
     expect(await shot.locator('.cover-toggle, button').count()).toBe(0);
-    expect(await shot.evaluate((el) => [...el.querySelectorAll('.cover-logo, .cover-glass')].map((n) => n.textContent!.trim()).join(''))).toBe('');
+    expect(await shot.evaluate((el) => [...el.querySelectorAll('.cover-logo, .cover-glass, .cover-texture')].map((n) => n.textContent!.trim()).join(''))).toBe('');
     await page.context().close();
   });
 
@@ -144,7 +155,8 @@ describe('card cover (browser)', () => {
     expect(await opacity(page, '.cover-week')).toBe('1');
     expect(await opacity(page, '.cover-logo')).toBe('0');
     expect(await opacity(page, '.cover-frost')).toBe('0');
-    expect(await opacity(page, '.cover-glass')).toBe('0'); // the grain is its ::after, so it goes with it
+    expect(await opacity(page, '.cover-glass')).toBe('0');
+    expect(await opacity(page, '.cover-texture')).toBe('0'); // ribs, pools and grain go together
     expect(await card.locator('.cover-week').textContent()).toBe('Week of Sep 28, 2026');
     const after = await card.boundingBox();
     expect(after!.height).toBe(before!.height);
@@ -168,21 +180,36 @@ describe('card cover (browser)', () => {
     await page.context().close();
   });
 
-  it('touch screens: only the logo cover, no UI toggle; tapping the cover opens the product page', async () => {
-    const page = await openSite(browser, '', { width: 390, height: 844, hasTouch: true, isMobile: true });
-    await ready(page);
-    const card = page.locator('#grid .card').first();
-    expect(await card.locator('.cover-toggle').count()).toBe(0);
-    expect(await opacity(page, '.cover-logo')).toBe('1');
-    expect(await opacity(page, '.cover-ui')).toBe('0');
-    // The cover, logo included, is under the whole-card link, and a tap there navigates.
-    await card.locator('.cover').scrollIntoViewIfNeeded();
-    const box = (await card.locator('.cover').boundingBox())!;
-    for (const [x, y] of [[box.x + box.width / 2, box.y + box.height / 2], [box.x + 20, box.y + box.height - 10]]) {
-      expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('a')?.getAttribute('href') ?? null, [x, y])).toBe('/portals/chatgpt');
-    }
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await page.waitForURL((u) => u.pathname === '/portals/chatgpt');
-    await page.context().close();
-  });
+  for (const [label, opts] of [
+    ['phone (390)', { width: 390, height: 844, hasTouch: true, isMobile: true }],
+    ['tablet (iPad, 820)', { width: 820, height: 1180, hasTouch: true, isMobile: true }],
+  ] as const) {
+    it(`touch screens, ${label}: no cover, the sharp screenshot and "Week of" label directly; a tap opens the product page`, async () => {
+      const page = await openSite(browser, '', opts);
+      await ready(page);
+      const card = page.locator('#grid .card').first();
+      expect(await card.locator('.cover-toggle').count()).toBe(0);
+      for (const sel of ['.cover-frost', '.cover-glass', '.cover-texture', '.cover-logo']) {
+        expect(await card.locator(sel).evaluate((el) => getComputedStyle(el).display), sel).toBe('none');
+      }
+      expect(await opacity(page, '.cover-ui')).toBe('1');
+      expect(await opacity(page, '.cover-week')).toBe('1');
+      expect(await card.locator('.cover-week').isVisible()).toBe(true);
+      // The label sits bottom-left, clear of a status badge (Sample, Capture failed) in the top-left corner.
+      const [week, cover] = [(await card.locator('.cover-week').boundingBox())!, (await card.locator('.cover').boundingBox())!];
+      expect(cover.y + cover.height - (week.y + week.height)).toBeLessThanOrEqual(16); // 12px plus the cover's 1px border
+      expect(week.y).toBeGreaterThan(cover.y + cover.height / 2);
+      expect(Math.round(week.x - cover.x)).toBe(12);
+      expect(await card.locator('.cover-ui img').isVisible()).toBe(true);
+      // The screenshot is under the whole-card link, and a tap there navigates.
+      await card.locator('.cover').scrollIntoViewIfNeeded();
+      const box = (await card.locator('.cover').boundingBox())!;
+      for (const [x, y] of [[box.x + box.width / 2, box.y + box.height / 2], [box.x + 20, box.y + box.height - 10]]) {
+        expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('a')?.getAttribute('href') ?? null, [x, y])).toBe('/portals/chatgpt');
+      }
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForURL((u) => u.pathname === '/portals/chatgpt');
+      await page.context().close();
+    });
+  }
 });
