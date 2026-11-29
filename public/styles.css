@@ -17,7 +17,7 @@
      ("where you are", not a selection). */
   /* Library card covers: the frosted base and glass gradient (public/app.js card()). */
   --cover-grey:var(--ink-fill);
-  --cover-rib:3px; /* reeded glass: one rib's width */
+  --cover-rib:4px; /* reeded glass: one rib's width; 4px stays even at 1x, 1.5x and 2x (3px beats at 1.5x) */
   --selected-bg:var(--ink-fill);
   --selected-fg:var(--ink-fill-fg);
   /* Segmented toggles (.viewtoggle, .vt-btn) and the Compare week dropdown (.an-wp-btn) read these, so the Compare
@@ -446,7 +446,7 @@ main{max-width:var(--maxw);margin:0 auto;padding:0 var(--page-gap) 64px}
 .shot{position:relative;aspect-ratio:16/10;background:var(--cf-bg-300);border-bottom:1px solid var(--cf-border)}
 .shot img{width:100%;height:100%;object-fit:cover;object-position:top center}
 /* Card covers. At rest: dark reeded glass. The week's desktop screenshot as a 64px greyscale thumbnail, blurred and
-   barely visible on --cover-grey (brightness .55, so light and dark products give the same dark grey); above it a
+   barely visible on --cover-grey (brightness .2; light UIs inverted first, so every cover is the same dark grey); above it a
    glass layer of fine vertical ribs (--cover-rib) with a dark vignette, uneven light pools (::before) and a fine
    monochrome grain (::after); then the product's logo on a white tile. CSS only: the grain is an inline SVG.
    Hover, keyboard focus in the card, or the UI toggle on touch screens fade frost, glass, light, grain and logo out
@@ -455,7 +455,9 @@ main{max-width:var(--maxw);margin:0 auto;padding:0 var(--page-gap) 64px}
 .cover > *{position:absolute}
 /* The 48px bleed keeps the blur's transparent fringe outside the card. */
 .cover .cover-frost{inset:-48px;width:calc(100% + 96px);height:calc(100% + 96px);object-fit:cover;object-position:top center;
-  filter:grayscale(1) contrast(.85) brightness(.55) blur(18px);opacity:.5}
+  filter:grayscale(1) contrast(.85) brightness(.2) blur(18px);opacity:.5}
+/* A light UI (.cover-light, set by public/app.js) is inverted first, so its cover is as dark as a dark UI's. */
+.cover.cover-light .cover-frost{filter:invert(1) grayscale(1) contrast(.85) brightness(.2) blur(18px)}
 /* Ribs: one dark edge, a thin highlight and a soft fall-off per rib; the stops scale with --cover-rib. */
 .cover-glass{inset:0;
   background:

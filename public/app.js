@@ -630,10 +630,14 @@ function card(c) {
   // The cover: at rest a frosted grey with the product's logo, from a tiny blurred greyscale copy of the week's desktop
   // screenshot; hover, keyboard focus or the UI toggle (touch) shows the sharp screenshot, which stays in the DOM.
   const week = c.week || state.week;
+  // A light UI is inverted under the blur so its cover reads as dark as the others: the analysis's sampled colour
+  // scheme decides; with none, the thumbnail's average luminance does once it loads (coverToneFromThumb).
+  const scheme = c.metrics?.colorScheme;
+  const tone = scheme === "light" ? " cover-light" : scheme === "dark" ? " cover-dark" : "";
   const frost = c.image ? `<img class="cover-frost" src="${esc(thumbUrl(c.image, 64))}" alt="" aria-hidden="true"${sizeAttrs(shotSize(c, false))} loading="lazy" decoding="async" />` : "";
   return `
   <article class="card">
-    <div class="shot cover${mobile ? " mobile" : ""}">
+    <div class="shot cover${tone}${mobile ? " mobile" : ""}">
       ${frost}
       <div class="cover-glass" aria-hidden="true"></div>
       <span class="cover-logo" aria-hidden="true"><img src="${esc(logoUrl(c.slug))}" alt="" width="44" height="44" loading="lazy" decoding="async" /></span>
@@ -1874,6 +1878,27 @@ document.addEventListener("keydown", (e) => {
 deviceToggle($("#anDevice"), { attr: "andevice", selected: an.device });
 initLightbox();
 initManualSnapshots();
+
+// Covers without a sampled colour scheme: once the 64px thumbnail loads, average its luminance and mark a light UI.
+// The thumbnail is same-origin (/cdn-cgi/image or /img), so the canvas can be read.
+const LIGHT_UI_LUMINANCE = 0.5;
+function coverToneFromThumb(img) {
+  const cover = img.closest(".cover");
+  if (!cover || cover.matches(".cover-light, .cover-dark")) return;
+  try {
+    const cv = document.createElement("canvas");
+    cv.width = 16; cv.height = 10;
+    const x = cv.getContext("2d", { willReadFrequently: true });
+    x.drawImage(img, 0, 0, 16, 10);
+    const d = x.getImageData(0, 0, 16, 10).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+    cover.classList.add(sum / (d.length / 4) > LIGHT_UI_LUMINANCE ? "cover-light" : "cover-dark");
+  } catch { /* unreadable image: leave the cover as it is */ }
+}
+document.addEventListener("load", (e) => {
+  if (e.target instanceof HTMLImageElement && e.target.classList.contains("cover-frost")) coverToneFromThumb(e.target);
+}, true);
 
 // Touch screens: a card's UI toggle swaps its cover for the screenshot; the rest of the card still opens the product page.
 document.body.addEventListener("click", (e) => {

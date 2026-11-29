@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { readFileSync, readdirSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
 import { openSite } from './analytics-page';
 
 // Library card covers (public/app.js card(), public/styles.css "Card covers"): a frosted grey cover with the product's
@@ -17,6 +18,14 @@ const PRODUCTS = ['chatgpt', 'claude', 'gemini', 'perplexity', 'copilot', 'mistr
 const SMALL_OK: Record<string, number> = { copilot: 240 };
 
 const pngSize = (buf: Buffer) => ({ width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) });
+/** An 8x5 greyscale PNG of one shade. */
+function solidPng(v: number): Buffer {
+  const crc = (b: Buffer) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; };
+  const chunk = (type: string, data: Buffer) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(8, 0); ihdr.writeUInt32BE(5, 4); ihdr[8] = 8; ihdr[9] = 0;
+  const raw = Buffer.concat(Array.from({ length: 5 }, () => Buffer.from([0, ...Array(8).fill(v)])));
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
 
 describe('card cover assets and tokens', () => {
   it('every product has a high-resolution logo in public/logos, listed in LOGOS', () => {
@@ -41,7 +50,7 @@ describe('card cover assets and tokens', () => {
     expect(STYLES).toContain('--cover-grey:var(--ink-fill);');
     expect(STYLES).toMatch(/\.shot\.cover\{background:var\(--cover-grey\)/);
     // Reeded glass: ribs sized by --cover-rib, a dark vignette, light pools (::before), grain (::after).
-    expect(STYLES).toContain('--cover-rib:3px;');
+    expect(STYLES).toContain('--cover-rib:4px;');
     const glass = STYLES.match(/\.cover-glass\{[^}]*\}/)![0];
     expect(glass).toContain('repeating-linear-gradient(90deg,rgba(0,0,0,.26) 0px,rgba(255,255,255,.07) calc(var(--cover-rib) / 3),rgba(255,255,255,.02) calc(var(--cover-rib) * 2 / 3),rgba(0,0,0,.20) var(--cover-rib))');
     expect(glass).toContain('radial-gradient(140% 120% at 50% 45%,rgba(0,0,0,0) 60%,rgba(0,0,0,.28) 100%)');
@@ -50,7 +59,9 @@ describe('card cover assets and tokens', () => {
     expect(pools).toContain('left:-35%;top:-75%;width:130%;height:130%');
     expect(pools).toContain('transform:rotate(-10deg);filter:blur(18px)');
     expect(pools.match(/radial-gradient\(/g)).toHaveLength(4);
-    expect(STYLES).toMatch(/filter:grayscale\(1\) contrast\(\.85\) brightness\(\.55\) blur\(18px\);opacity:\.5/);
+    expect(STYLES).toMatch(/filter:grayscale\(1\) contrast\(\.85\) brightness\(\.2\) blur\(18px\);opacity:\.5/);
+    // A light UI is inverted before greyscale and blur.
+    expect(STYLES).toContain('.cover.cover-light .cover-frost{filter:invert(1) grayscale(1) contrast(.85) brightness(.2) blur(18px)}');
     const grain = STYLES.match(/\.cover-glass::after\{[^}]*\}/)![0];
     expect(grain).toContain('opacity:.35;mix-blend-mode:overlay');
     expect(grain).toMatch(/feTurbulence type='fractalNoise' baseFrequency='\.95' numOctaves='3'/);
@@ -95,6 +106,27 @@ describe('card cover (browser)', () => {
     expect(await shot.locator('.cover-toggle').isVisible()).toBe(false);
     expect(await shot.evaluate((el) => [...el.querySelectorAll('.cover-logo, .cover-glass')].map((n) => n.textContent!.trim()).join(''))).toBe('');
     await page.context().close();
+  });
+
+  it('a light UI from the analysis is marked .cover-light and its frost inverted; a dark one is not', async () => {
+    const page = await openSite(browser, '', { metrics: { 'chatgpt@2026-09-28': { colorScheme: 'light' }, 'claude@2026-09-28': { colorScheme: 'dark' } } });
+    await ready(page);
+    const covers = page.locator('#grid .card .cover');
+    expect(await covers.nth(0).getAttribute('class')).toContain('cover-light');
+    expect(await covers.nth(0).locator('.cover-frost').evaluate((el) => getComputedStyle(el).filter)).toMatch(/^invert\(1\) grayscale\(1\)/);
+    expect(await covers.nth(1).getAttribute('class')).toContain('cover-dark');
+    expect(await covers.nth(1).locator('.cover-frost').evaluate((el) => getComputedStyle(el).filter)).toMatch(/^grayscale\(1\)/);
+    await page.context().close();
+  });
+
+  it('without a sampled colour scheme, the thumbnail\'s average luminance decides', async () => {
+    const light = await openSite(browser, '', { shotPng: solidPng(250) });
+    await light.locator('#grid .card .cover.cover-light').first().waitFor();
+    await light.context().close();
+    const dark = await openSite(browser, '', { shotPng: solidPng(20) });
+    await dark.locator('#grid .card .cover.cover-dark').first().waitFor();
+    expect(await dark.locator('#grid .card .cover.cover-light').count()).toBe(0);
+    await dark.context().close();
   });
 
   it('hover crossfades to the screenshot and the week label, without moving the layout', async () => {
