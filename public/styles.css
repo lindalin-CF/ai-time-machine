@@ -506,7 +506,7 @@ main{max-width:var(--maxw);margin:0 auto;padding:0 var(--page-gap) 64px}
    short note at the bottom says why. */
 .cover.no-shot .cover-ui{opacity:1;pointer-events:none}
 .cover.no-shot .cover-ui img{visibility:hidden}
-.cover.no-shot .shot-missing{inset:auto 0 0;display:block;padding:0 12px 12px;background:none;color:rgba(242,240,236,.72);font-size:11px}
+.cover.no-shot .shot-missing{inset:auto 0 0;display:block;padding:0 12px 12px;background:none;color:rgba(242,240,236,.72);font-size:12px}
 @media (prefers-reduced-motion:reduce){.cover-frost,.cover-glass,.cover-texture,.cover-logo,.cover-ui{transition:none}}
 .badge{
   position:absolute;top:12px;left:12px;font-family:var(--font-mono);font-size:12px;
@@ -704,12 +704,13 @@ html[data-view="compare"] .topnav-link[data-nav="compare"]{color:var(--brand-tex
 
 
   .hero{margin-top:6px;margin-bottom:24px;padding:16px 0 14px}
-  /* Phone hero: the title and the sub only, still. No stats, no timeline (public/timeline-hero.js never adds it here),
-     no title rise, word wave, annotations or moving grain. The type layer is in the flow and the panel hugs it, so long
-     copy grows the panel instead of being clipped. The panel keeps the height it had with the stats and the strip
-     (measured before they went: 421px at 360px wide, 417px at 390, 437px at 430; about 338px + 21vw), and the title and
-     sub sit in its middle. The padding is set so the ink (the title's cap tops, the sub's last line of text) is at least
-     28px from every edge and the pair is centred by its ink. */
+  /* Phone hero: the stats, then the title and the sub, all still. No timeline (public/timeline-hero.js never adds it
+     here), no count-up (the final numbers show straight away), no title rise, word wave, annotations or moving grain.
+     The panel keeps the height it had with the strip (421px at 360px wide, 417px at 390, 437px at 430; about
+     338px + 21vw); long copy grows it instead of being clipped. The stats sit at the top, 28px in from the top and the
+     left like the title, in one row of three (labels over numbers). The title and sub are centred by their ink in the
+     space between the stats and the panel's bottom edge: the copy's margins are set so the room above the title's cap
+     tops equals the room below the sub's last line of text, at least 48px each. */
   .hero-panel{
     aspect-ratio:auto;
     min-height:calc(338px + 21vw);
@@ -720,16 +721,31 @@ html[data-view="compare"] .topnav-link[data-nav="compare"]{color:var(--brand-tex
     position:relative;
     inset:auto;
     grid-template-columns:minmax(0,1fr);
-    grid-template-rows:auto;
-    align-content:center;
-    padding:var(--phone-pad-t) 28px var(--phone-pad-b);
-    --phone-pad-t:24px;--phone-pad-b:27px; /* 28px less the room the line boxes leave above the cap tops / below the sub's ink */
+    grid-template-rows:auto 1fr;
+    padding:28px 28px 0;
     gap:0;
   }
-  .stats{display:none}
-  .hero-copy{
+  .stats{
+    grid-column:1;
     grid-row:1;
+    justify-self:stretch;
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-template-rows:auto auto;
+    grid-auto-flow:column; /* labels share row 1, numbers share row 2, so the numbers line up even if a label wraps */
+    gap:0 14px;
+  }
+  .stat{display:contents}
+  .stat dt{font-size:10px;letter-spacing:.06em;white-space:nowrap}
+  .stat dd{font-size:18px}
+  html.js .stat dd:not([data-counted]){animation:none} /* the numbers the page came with show at once: no wait for a count */
+  .hero-copy{
+    grid-row:2;
+    align-self:center;
     gap:14px;
+    /* 48px of ink room above and below: the title's line box starts about 4px above its cap tops, the sub's ends about
+       1px below its ink. */
+    margin:44px 0 47px;
   }
   .hero-title{
     font-size:clamp(34px,11vw,52px);

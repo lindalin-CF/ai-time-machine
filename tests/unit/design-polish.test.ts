@@ -26,11 +26,13 @@ const unguardedHoverTransforms = (page: Page) => page.evaluate(() => {
 });
 
 /** Visible text smaller than 11px, or mono text smaller than 12px (the hero's animated annotation tags,
- * decorations shown only for a moment, excepted). */
+ * decorations shown only for a moment, excepted; so are the phone hero's stat labels, 10px by request (2026-11-29):
+ * small captions over the 18px numbers they name). */
 const smallText = (page: Page) => page.evaluate(() => {
   const out: string[] = [];
   for (const el of document.querySelectorAll('body *')) {
     if (!(el instanceof HTMLElement) || el.closest('.hero-sub .ann, .sr-only, .stat-full')) continue;
+    if (innerWidth <= 760 && el.closest('.hero .stat dt')) continue;
     const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
     if (!own || !el.checkVisibility()) continue;
     const cs = getComputedStyle(el), size = parseFloat(cs.fontSize);

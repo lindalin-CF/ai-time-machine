@@ -110,11 +110,11 @@ function showStats() {
 }
 
 // The hero's three numbers count up from 0 once per page load, when /api/stats arrives (boot() is the only caller).
-// With reduced motion, or with the hero already out of view, they show the final values straight away; on phones the
-// stats aren't shown (styles.css), so they are set without counting.
+// With reduced motion, with the hero already out of view, or on a phone (a still hero), they show the final values
+// straight away.
 function renderStats(s) {
   const hero = document.querySelector(".hero")?.getBoundingClientRect();
-  const animate = !window.matchMedia("(prefers-reduced-motion:reduce)").matches &&
+  const animate = !window.matchMedia("(prefers-reduced-motion:reduce)").matches && !window.matchMedia("(max-width:760px)").matches &&
     !!hero && hero.bottom > 0 && hero.top < innerHeight && hero.width > 0;
   STAT_KEYS.forEach((key, i) => {
     const el = statEl(key);

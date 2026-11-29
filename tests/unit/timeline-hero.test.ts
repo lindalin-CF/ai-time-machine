@@ -411,13 +411,16 @@ describe('hero layout: page gaps, vertical balance and the loop seam (browser)',
     await page.context().close();
   });
 
-  // Phones: the title and the sub only, still. No stats, no strip. The panel keeps the height it had with them (421px
-  // at 360px wide, 417px at 390, 437px at 430, measured before they went), and the pair is centred in it by its ink
-  // (the title's cap tops, the sub's last line of text), at least 28px from every edge.
-  // No title rise, word wave, annotations or moving grain, even without reduced motion.
-  it.each([[360, 740, 421], [390, 844, 417], [430, 932, 437]])('at %ix%ipx the phone hero is the title and sub, still, centred in a %ipx-high banner', async (width, height, before) => {
-    const page = await openSite(browser, '', { timeline: TIMELINE, width, height, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });
+  // Phones: the stats (small, final numbers), then the title and the sub, all still; no strip. The panel keeps the
+  // height it had with the strip (421px at 360px wide, 417px at 390, 437px at 430). The stats sit 28px in from the top
+  // and the left, like the title; the title and sub are centred by their ink (the title's cap tops, the sub's last line
+  // of text) between the stats and the panel's bottom edge, at least 48px from each.
+  // No count-up, title rise, word wave, annotations or moving grain, even without reduced motion.
+  it.each([[360, 740, 421], [390, 844, 417], [430, 932, 437]])('at %ix%ipx the phone hero is the stats, then the title and sub centred below them, still, in a %ipx-high banner', async (width, height, before) => {
+    const page = await openSite(browser, '', { timeline: TIMELINE, width, height, hasTouch: true, isMobile: true, reducedMotion: 'no-preference',
+      stats: { screenshots: 312, portals: 15, weeks: 16 }, statsDelay: 200 });
     await page.waitForSelector('#grid > *');
+    await page.waitForFunction(() => document.querySelectorAll('[data-stat][data-counted]').length === 3);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(400);
     const r = await page.evaluate(() => {
@@ -431,8 +434,13 @@ describe('hero layout: page gaps, vertical balance and the loop seam (browser)',
       cx.font = fontOf(document.querySelector('.hero-sub')!);
       const subInk = b('.sub-base').bottom + cx.measureText('for your next design.').actualBoundingBoxDescent;
       const hero = [...document.querySelectorAll('.hero *')];
-      return { height: p.height, top: capTop - p.top, bottom: p.bottom - subInk, left: b('.hero-title').left - p.left, right: p.right - b('.hero-sub').right,
-        stats: getComputedStyle(document.querySelector('.stats')!).display, strip: document.querySelectorAll('.hero .tl-frame').length,
+      const st = b('.stats'), dt = b('.stat dt');
+      return { height: p.height, top: capTop - st.bottom, bottom: p.bottom - subInk, statsTop: dt.top - p.top, statsLeft: dt.left - p.left,
+        sizes: [getComputedStyle(document.querySelector('.stat dt')!).fontSize, getComputedStyle(document.querySelector('.stat dd')!).fontSize],
+        numbers: [...document.querySelectorAll('[data-stat]')].map((d) => d.textContent), counting: document.querySelectorAll('.stat-count').length,
+        numbersShown: [...document.querySelectorAll('.stat dd')].every((d) => getComputedStyle(d).visibility === 'visible'),
+        row: new Set([...document.querySelectorAll('.stat dd')].map((d) => Math.round(d.getBoundingClientRect().top))).size, left: b('.hero-title').left - p.left, right: p.right - b('.hero-sub').right,
+        strip: document.querySelectorAll('.hero .tl-frame').length,
         moving: document.getAnimations().filter((a) => hero.includes((a.effect as KeyframeEffect).target as Element)).map((a) => (a as CSSAnimation).animationName),
         lineTransform: getComputedStyle(document.querySelector('.title-line')!).transform,
         tags: [...document.querySelectorAll('.hero-sub .ann')].every((a) => getComputedStyle(a).display === 'none'),
@@ -440,10 +448,16 @@ describe('hero layout: page gaps, vertical balance and the loop seam (browser)',
     });
     expect(Math.abs(r.height - before)).toBeLessThanOrEqual(12);
     expect(Math.abs(r.top - r.bottom)).toBeLessThanOrEqual(1.5);
-    expect(r.top).toBeGreaterThanOrEqual(28);
+    expect(r.top).toBeGreaterThanOrEqual(48);
+    expect(r.statsTop).toBeCloseTo(28, 0);
+    expect(r.statsLeft).toBeCloseTo(r.left, 0);
+    expect(r.sizes).toEqual(['10px', '18px']);
+    expect(r.numbers).toEqual(['312', '15', '16']);
+    expect(r.counting).toBe(0);
+    expect(r.numbersShown).toBe(true);
+    expect(r.row).toBe(1);
     expect(r.left).toBeCloseTo(28, 0);
     expect(r.right).toBeGreaterThanOrEqual(28);
-    expect(r.stats).toBe('none');
     expect(r.strip).toBe(0);
     expect(r.moving).toEqual([]);
     expect(r.lineTransform).toBe('none');
