@@ -651,10 +651,10 @@ function card(c) {
       <div class="cover-ui">${inner}</div>
       ${badge}
     </div>
+    <a class="card-link" href="${esc(portalHref(c))}"><span class="sr-only">${esc(byline(c))}</span></a>
     <div class="card-body">
       <div class="card-head">
-        <div class="portal-name"><a class="card-link" href="${esc(portalHref(c))}"${byCompany(c) ? ` aria-label="${esc(byline(c))}"` : ""}>${esc(c.portal)}</a></div>
-        <a class="visit" href="${esc(c.url)}" target="_blank" rel="noopener">Visit &#8599;</a>
+        <div class="portal-name"><a class="portal-site" href="${esc(c.url)}" target="_blank" rel="noopener" aria-label="Visit ${esc(c.portal)} website, opens in a new tab">${esc(c.portal)}<span class="ext" aria-hidden="true">&#8599;</span></a></div>
       </div>
       <div class="analysis-label">Design analysis</div>
       <p class="analysis clamped">${esc(displayedAnalysis(c))}<a class="analysis-method" href="/how-we-analyze" hidden>How this analysis is made</a></p>

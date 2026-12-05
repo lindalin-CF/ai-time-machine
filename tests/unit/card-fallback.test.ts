@@ -19,7 +19,7 @@ const cards = (page: Page) => page.evaluate(() => [...document.querySelectorAll(
   const logo = card.querySelector('.cover-logo img')!.getBoundingClientRect(), box = card.querySelector('.shot')!.getBoundingClientRect();
   const shot = card.querySelector('.cover-ui img') as HTMLImageElement | null;
   return {
-    name: card.querySelector('.portal-name')!.textContent!.trim(),
+    name: card.querySelector('.portal-name')!.textContent!.replace('↗', '').trim(),
     cover: shown(card.querySelector('.cover-glass')) && shown(card.querySelector('.cover-logo')),
     logo: shown(card.querySelector('.cover-logo')) ? [Math.round(logo.width), Math.round(logo.height)] : null,
     logoCentred: Math.abs(logo.left + logo.width / 2 - (box.left + box.width / 2)) < 1 && Math.abs(logo.top + logo.height / 2 - (box.top + box.height / 2)) < 1,

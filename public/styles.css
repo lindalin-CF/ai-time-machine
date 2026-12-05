@@ -18,9 +18,9 @@
   /* Covers (the Library cards' logo covers, public/app.js card(); any .cover uses these): a base one step darker than
      the ink fill and separate from it, so chips and toggles keep #29292a; a glass gradient of that base; and one
      texture layer (ribs, light pools, grain) at a single opacity. */
-  --cover-bg:#1f1f20;
-  --cover-glass-from:rgba(31,31,32,.55);
-  --cover-glass-to:rgba(31,31,32,.78);
+  --cover-bg:#1a1a1b;
+  --cover-glass-from:rgba(26,26,27,.55);
+  --cover-glass-to:rgba(26,26,27,.78);
   --cover-texture-opacity:.7;
   --cover-rib:4px; /* reeded glass: one rib's width; 4px stays even at 1x, 1.5x and 2x (3px beats at 1.5x) */
   --selected-bg:var(--ink-fill);
@@ -518,11 +518,20 @@ main{max-width:var(--maxw);margin:0 auto;padding:0 var(--page-gap) 64px}
 .card-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .brand-dot{width:22px;height:22px;border-radius:7px;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
 .portal-name{font-weight:700;font-size:24px;line-height:1.2;min-width:0;overflow-wrap:anywhere}
-.visit{font-family:var(--font-mono);font-size:14px;letter-spacing:.06em;color:var(--cf-text-soft);
-  border:1px solid var(--cf-border);padding:5px 9px;border-radius:7px;transition:background-color .15s ease-out,color .15s ease-out,border-color .15s ease-out;white-space:nowrap}
-.visit:hover{color:var(--brand-text);border-color:color-mix(in srgb,var(--brand) 40%,transparent)}
-.analysis-label{font-family:var(--font-mono);font-size:13px;text-transform:uppercase;letter-spacing:.16em;color:var(--cf-text-soft);display:flex;align-items:center;gap:8px}
-.analysis-label::before{content:"";width:16px;height:1px;background:var(--cf-border-strong)}
+/* The product name is the link to the product's own site (new tab); the small arrow marks it as external: faint at rest,
+   full strength with an underline on hover or keyboard focus. It sits above the whole-card link (.card-link). */
+.portal-site{color:inherit;text-decoration:none;text-underline-offset:4px;text-decoration-thickness:2px;border-radius:4px}
+.portal-site .ext{display:inline-block;margin-left:5px;font-size:.62em;font-weight:500;vertical-align:.35em;color:var(--cf-text-soft);opacity:.55;
+  text-decoration:none;transition:opacity .15s ease-out,color .15s ease-out,transform .15s ease-out}
+.portal-site:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.portal-site:focus-visible,.portal-site:active{text-decoration-line:underline}
+.portal-site:is(:focus-visible,:active) .ext{opacity:1;color:var(--brand-text)}
+@media (hover:hover) and (pointer:fine){
+  .portal-site:hover{text-decoration-line:underline}
+  .portal-site:hover .ext{opacity:1;color:var(--brand-text);transform:translate(1px,-1px)}
+}
+@media (prefers-reduced-motion:reduce){.portal-site .ext{transition:none}.portal-site:hover .ext{transform:none}}
+.analysis-label{font-family:var(--font-mono);font-size:13px;text-transform:uppercase;letter-spacing:.16em;color:var(--cf-text-soft)}
 .analysis{font-size:16px;line-height:1.55;color:var(--cf-text);margin:0}
 .analysis.clamped{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
 .analysis-toggle{align-self:flex-start;margin-top:-6px;border:none;background:none;cursor:pointer;padding:2px;
@@ -597,13 +606,14 @@ main{max-width:var(--maxw);margin:0 auto;padding:0 var(--page-gap) 64px}
 
 
 /* ---------- screenshot lightbox (click a thumbnail to enlarge + download) ---------- */
-/* Whole-card link: the portal name <a> stretches over its card (real anchor, Cmd+click works). */
+/* Whole-card link: an <a> with hidden text (the product and company) stretches over its card (real anchor, Cmd+click
+   works). The product name's own link (.portal-site) and the card's buttons sit above it. */
 .card,.col-item{position:relative}
 .card-link{color:inherit;text-decoration:none}
 .card-link::after{content:"";position:absolute;inset:0;z-index:0}
 .card-link:focus-visible{outline:none}
 .card-link:focus-visible::after{outline:2px solid var(--brand);outline-offset:-2px;border-radius:inherit}
-.card .visit,.card .analysis-toggle,.card .analysis-method,.card .manual-open,.card .details-link{position:relative;z-index:1}
+.card .portal-site,.card .analysis-toggle,.card .analysis-method,.card .manual-open,.card .details-link{position:relative;z-index:1}
 
 /* The lightbox itself: public/lightbox.css. */
 

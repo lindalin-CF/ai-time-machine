@@ -15,6 +15,19 @@ export const CHANGELOG_UTC_OFFSET = "-05:00";
 /** Decisions and releases, newest first. Each time is the first commit of that change (`git log --date=iso`). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    slug: "card-name-links",
+    date: "2026-12-05",
+    time: "01:25",
+    title: "Product Names Link to Their Sites",
+    subtitle: "On Library cards, the product's name now opens its website; the rest of the card still opens its page here",
+    bullets: [
+      { lead: "The name is the link", text: "Click or tap a product's name on its card to open the product's own website in a new tab. A small ↗ after the name marks it; hover it, or move to it with the keyboard, and the name is underlined and the arrow brightens." },
+      { lead: "No Visit button", text: "The separate Visit button is gone. Clicking or tapping anywhere else on the card still opens that product's page on this site." },
+      { lead: "Darker covers, cleaner label", text: "The grey logo covers are a little darker, and the short dash before the Design analysis label is gone." },
+    ],
+    closing: "Open the Library and click a product's name.",
+  },
+  {
     slug: "still-phone-hero",
     date: "2026-11-29",
     time: "11:21",

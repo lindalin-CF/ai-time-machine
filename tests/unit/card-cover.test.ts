@@ -50,9 +50,9 @@ describe('card cover assets and tokens', () => {
   });
 
   it('shared cover tokens: --cover-bg one step darker than the ink fill, the glass gradient, one texture layer at .7', () => {
-    expect(STYLES).toContain('--cover-bg:#1f1f20;');
-    expect(STYLES).toContain('--cover-glass-from:rgba(31,31,32,.55);');
-    expect(STYLES).toContain('--cover-glass-to:rgba(31,31,32,.78);');
+    expect(STYLES).toContain('--cover-bg:#1a1a1b;');
+    expect(STYLES).toContain('--cover-glass-from:rgba(26,26,27,.55);');
+    expect(STYLES).toContain('--cover-glass-to:rgba(26,26,27,.78);');
     expect(STYLES).toContain('--cover-texture-opacity:.7;');
     expect(STYLES).not.toMatch(/--cover-\w+:var\(--ink-fill/); // separate from the ink fill, so chips and toggles keep #29292a
     expect(STYLES).toMatch(/\.shot\.cover\{background:var\(--cover-bg\)/);
@@ -112,7 +112,7 @@ describe('card cover (browser)', () => {
     expect(await shot.locator('.cover-logo img').getAttribute('src')).toBe('/logos/chatgpt.svg');
     expect(await shot.locator('.cover-logo img').getAttribute('alt')).toBe('ChatGPT by Co logo'); // the fixture's company
     expect(await shot.getAttribute('style')).toBeNull(); // no --portal-brand on the cover
-    expect(await shot.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(31, 31, 32)'); // --cover-bg
+    expect(await shot.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(26, 26, 27)'); // --cover-bg
     expect(await opacity(page, '.cover-texture')).toBe('0.7');
     // The ink fill is unchanged: the selected chip stays #29292a.
     expect(await page.locator('.chip[aria-pressed="true"]').first().evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(41, 41, 42)');

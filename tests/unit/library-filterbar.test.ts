@@ -73,7 +73,7 @@ describe('landing page controls (browser)', () => {
     return page;
   };
   const pressed = (page: Page) => page.locator('#filters .chip[aria-pressed="true"]').allTextContents();
-  const cardNames = (page: Page) => page.locator('#grid .card .portal-name').allTextContents();
+  const cardNames = (page: Page) => page.locator('#grid .card .portal-name').evaluateAll((els) => els.map((e) => e.textContent!.replace('↗', '').trim()));
   const compare = async (page: Page) => {
     await page.locator('#compareBtn').click();
     await page.waitForFunction(() => document.documentElement.dataset.view === 'compare');
