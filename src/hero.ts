@@ -83,8 +83,18 @@ export const shortDate = (week: string) => {
 /** The static page's empty card row (public/index.html), which the Worker replaces with heroHtml(). */
 export const HERO_SLOT = '<svg class="dh-scene" viewBox="0 0 1240 600" aria-hidden="true"></svg>';
 
-/** The card row, the viewer and the pause button, in their first state. `host` picks the image URL (heroImageUrl). */
-export function heroHtml(d: HeroData, host: string): string {
+/** The pause button's labels: the slideshow's, or, while it snows (src/snow.ts), the whole animation's. */
+export const PAUSE_LABELS = {
+  slideshow: { pause: "Pause the weekly slideshow", play: "Play the weekly slideshow" },
+  snow: { pause: "Pause the animation", play: "Play the animation" },
+} as const;
+
+/**
+ * The card row, the viewer and the pause button, in their first state. `host` picks the image URL (heroImageUrl).
+ * `snow`: the snow runs too (src/snow.ts), so the button is labelled for the whole animation and shows even when the
+ * slideshow has nothing to play.
+ */
+export function heroHtml(d: HeroData, host: string, snow = false): string {
   const sel = startIndex(d.weeks);
   const real = d.weeks.filter((w) => w.shot).length;
   const card = (w: HeroWeek, i: number) => {
@@ -107,9 +117,10 @@ export function heroHtml(d: HeroData, host: string): string {
     : "";
   const svg = `<svg class="dh-scene" viewBox="0 0 1240 600" preserveAspectRatio="xMaxYMax slice" role="group" aria-label="${esc(`${d.name}, week by week`)}"`
     + ` data-portal="${esc(d.name)}"><g class="dh-row" transform="translate(470 452) rotate(-20)">${cards}${viewer}</g></svg>`;
-  // Nothing to play with fewer than two screenshots.
-  const pause = real > 1
-    ? '<button class="dh-pause" type="button" aria-label="Pause the weekly slideshow"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg></button>'
+  // Nothing to play with fewer than two screenshots, unless it snows. The script reads both labels from the button.
+  const labels = snow ? PAUSE_LABELS.snow : PAUSE_LABELS.slideshow;
+  const pause = real > 1 || snow
+    ? `<button class="dh-pause" type="button" aria-label="${labels.pause}" data-pause-label="${labels.pause}" data-play-label="${labels.play}"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg></button>`
     : "";
   return svg + pause;
 }

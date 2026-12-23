@@ -9,7 +9,7 @@
 //   while the cards move, so a lifted card never slides out from under the pointer.
 // - The black card, its date and the viewer's screenshot change together: the screenshot is loaded first. Only the
 //   next screenshot is loaded ahead.
-// - Pause stops and restarts it. It doesn't advance while the tab is hidden. With reduced motion there is no slideshow
+// - Pause stops and restarts it (and the snow, public/snow.js, in its week). It doesn't advance while the tab is hidden. With reduced motion there is no slideshow
 //   (hover and focus still select).
 // - It stops (timer cleared) while the hero is off screen, which includes the Library view being hidden; the panel's
 //   data-slideshow says "running", "paused", "stopped" or "still".
@@ -153,7 +153,8 @@
   });
   pause?.addEventListener("click", () => {
     paused = !paused;
-    pause.setAttribute("aria-label", paused ? "Play the weekly slideshow" : "Pause the weekly slideshow");
+    // The Worker puts both labels on the button (src/hero.ts PAUSE_LABELS): the snow's week names the whole animation.
+    pause.setAttribute("aria-label", paused ? pause.dataset.playLabel || "Play the weekly slideshow" : pause.dataset.pauseLabel || "Pause the weekly slideshow");
     pause.querySelector("path").setAttribute("d", paused ? "M4 2l10 6-10 6z" : "M3 2h4v12H3zM9 2h4v12H9z");
     play();
   });

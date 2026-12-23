@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import type { Browser, Page } from 'playwright';
 import { HERO_SLOT } from '../../src/hero';
+import { withSnow } from '../../src/homepage';
 
 const PUBLIC = new URL('../../public/', import.meta.url);
 const INDEX_HTML = readFileSync(new URL('index.html', PUBLIC), 'utf8').replace('<html lang="en"', '<html data-consent="not-required" lang="en"');
@@ -36,7 +37,7 @@ const PORTALS: Portal[] = [{ slug: 'chatgpt', name: 'ChatGPT', brand: '#10a37f' 
 const captures = (week: string, portals: Portal[], metrics: Record<string, unknown>, statuses: Record<string, string>) =>
   ({ week, label: weekLabel(week), captures: portals.map((p) => cap(p.slug, p.name, week, metrics[`${p.slug}@${week}`] ?? null, statuses[`${p.slug}@${week}`] ?? 'ok')) });
 
-type SiteOpts = { width?: number; height?: number; hasTouch?: boolean; isMobile?: boolean; deviceScaleFactor?: number; hero?: string; javaScriptEnabled?: boolean; reducedMotion?: 'reduce' | 'no-preference'; clipboard?: boolean; storage?: Record<string, string>; initScript?: string; shotShaped?: boolean; shotPng?: Buffer; weeks?: string[]; clock?: boolean; pages?: Record<string, string>;
+type SiteOpts = { /** Add the snow's script tag, as the Worker does in its week (src/snow.ts). Off unless asked for. */ snow?: boolean; width?: number; height?: number; hasTouch?: boolean; isMobile?: boolean; deviceScaleFactor?: number; hero?: string; javaScriptEnabled?: boolean; reducedMotion?: 'reduce' | 'no-preference'; clipboard?: boolean; storage?: Record<string, string>; initScript?: string; shotShaped?: boolean; shotPng?: Buffer; weeks?: string[]; clock?: boolean; pages?: Record<string, string>;
   portals?: Portal[]; metrics?: Record<string, unknown>; statuses?: Record<string, string>; stats?: Stats; statsDelay?: number;
   /** Products whose captures have no screenshot (image null); products whose /img/ screenshots answer 404. */
   noImage?: string[]; brokenImages?: string[];
@@ -59,7 +60,8 @@ export async function openSite(browser: Browser, hash: string, opts: SiteOpts = 
     const url = new URL(route.request().url());
     if (url.host !== 'site.test') return route.abort();
     if (url.pathname === '/') {
-      const html = opts.hero ? INDEX_HTML.replace(HERO_SLOT, opts.hero) : INDEX_HTML;
+      const hero = opts.hero ? INDEX_HTML.replace(HERO_SLOT, opts.hero) : INDEX_HTML;
+      const html = opts.snow ? withSnow(hero) : hero;
       return route.fulfill({ contentType: 'text/html', body: opts.stats ? withStats(html, opts.stats) : html });
     }
     if (url.pathname === '/api/stats' && (opts.stats || opts.statsDelay)) {
