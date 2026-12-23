@@ -15,6 +15,18 @@ export const CHANGELOG_UTC_OFFSET = "-05:00";
 /** Decisions and releases, newest first. Each time is the first commit of that change (`git log --date=iso`). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    slug: "diagonal-header",
+    date: "2026-12-23",
+    title: "A New Homepage Header, Week by Week",
+    subtitle: "An orange banner with the title set at an angle, and a row of cards with one for every archived week of Claude",
+    bullets: [
+      { lead: "One card a week", text: "Below the title a row of paper cards runs along the same angle, newest first. Every few seconds the next older week lifts out of the row, turns black and shows its date, and the card in front shows that week's real Claude screenshot. Click either one to open that week's page." },
+      { lead: "Hover, keyboard and pause", text: "Point at a card, or move to it with the keyboard, to show its week straight away. The round button in the top right corner pauses the slideshow and starts it again. With reduced motion turned on, nothing moves on its own." },
+      { lead: "Plain sentence and numbers", text: "The line under the title is plain text now, and the Screenshots, Portals and Weeks numbers show their values at once, without counting up." },
+    ],
+    closing: "Open the Library and watch the weeks go by, or point at one.",
+  },
+  {
     slug: "card-name-links",
     date: "2026-12-05",
     time: "01:25",

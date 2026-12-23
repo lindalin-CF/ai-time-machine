@@ -79,7 +79,6 @@ function skeletons(n = 6) {
 async function boot() {
   skeletons();
   try {
-    // The stats count up as soon as they arrive; nothing waits for the count.
     const [, portals, weeks] = await Promise.all([
       getJSON("/api/stats").then(renderStats),
       getJSON("/api/portals"),
@@ -91,7 +90,6 @@ async function boot() {
     renderWeekSelect();
     await loadWeek(null);
   } catch (err) {
-    showStats();
     $("#grid").innerHTML = "";
     $("#weekHeading").textContent = "Could not load the library";
     const e = $("#empty");
@@ -102,46 +100,15 @@ async function boot() {
 }
 
 const STAT_KEYS = ["screenshots", "portals", "weeks"];
-const statEl = (key) => document.querySelector(`[data-stat="${key}"]`);
 
-/** Show the numbers the Worker rendered into the page as they are (styles.css hides them until then, see .stat dd). */
-function showStats() {
-  for (const key of STAT_KEYS) statEl(key)?.setAttribute("data-counted", "");
-}
-
-// The hero's three numbers count up from 0 once per page load, when /api/stats arrives (boot() is the only caller).
-// With reduced motion, with the hero already out of view, or on a phone (a still hero), they show the final values
-// straight away.
+// The hero's three numbers: the Worker renders them into the page (src/homepage.ts), so they show from the first paint
+// with no count-up. /api/stats only fills them in when the page came without them (the static file's "–").
 function renderStats(s) {
-  const hero = document.querySelector(".hero")?.getBoundingClientRect();
-  const animate = !window.matchMedia("(prefers-reduced-motion:reduce)").matches && !window.matchMedia("(max-width:760px)").matches &&
-    !!hero && hero.bottom > 0 && hero.top < innerHeight && hero.width > 0;
-  STAT_KEYS.forEach((key, i) => {
-    const el = statEl(key);
-    if (!el) return;
-    const target = Number(s[key] || 0);
-    // Past styles.css's 3s fallback the page's numbers are already showing: don't take them back to 0.
-    if (animate && el.getClientRects().length && getComputedStyle(el).visibility !== "visible") countUp(el, target, i * 100);
-    else el.textContent = String(target);
-    el.setAttribute("data-counted", "");
-  });
-}
-
-// Counts on an aria-hidden copy, with the final value in a visually hidden one, so screen readers read only the
-// final value. The copy is held at the final value's width (tabular digits) so nothing beside it moves.
-function countUp(el, target, delay) {
-  const dur = 900, t0 = performance.now() + delay;
-  el.innerHTML = `<span class="stat-count" aria-hidden="true">${target}</span><span class="sr-only">${target}</span>`;
-  const count = el.firstChild;
-  count.style.minWidth = `${count.getBoundingClientRect().width}px`;
-  count.textContent = "0";
-  const step = (t) => {
-    const p = Math.min(1, Math.max(0, (t - t0) / dur));
-    count.textContent = String(Math.round(target * (1 - Math.pow(1 - p, 5))));
-    if (p < 1) requestAnimationFrame(step);
-    else el.textContent = String(target);
-  };
-  requestAnimationFrame(step);
+  for (const key of STAT_KEYS) {
+    const el = document.querySelector(`[data-stat="${key}"]`);
+    const value = String(Number(s[key] || 0));
+    if (el && el.textContent !== value) el.textContent = value;
+  }
 }
 
 // Portal chips in the sticky filter bar: "All portals" and the first FILTER_CHIPS portals in one scrolling row, then a
@@ -890,77 +857,6 @@ function updateManualResults() {
     return; // renders once the fetch resolves (using the latest query)
   }
   renderManualResults();
-}
-
-// ---- hero sub copy: design annotations on the keywords ---------------------
-// Started once, when the homepage is first shown: a link to another view keeps the hero hidden (and its
-// CSS animations unstarted) until the viewer goes to the homepage.
-let heroAnnotationsStarted = false;
-function startHeroAnnotations() {
-  if (heroAnnotationsStarted) return;
-  heroAnnotationsStarted = true;
-  initHeroAnnotations();
-}
-function initHeroAnnotations() {
-  const sub = document.querySelector(".hero-sub");
-  if (!sub) return;
-
-  const reduced = window.matchMedia("(prefers-reduced-motion:reduce)");
-  // Phones have a still hero: the annotations never play there (styles.css hides them too).
-  const phone = window.matchMedia("(max-width:760px)");
-  const PLAY_MS = 4800; // last annotation starts at 3s and runs 1.7s
-  let playingUntil = 0;
-
-  const play = () => {
-    if (reduced.matches || phone.matches || Date.now() < playingUntil) return;
-    playingUntil = Date.now() + PLAY_MS;
-    // Removing the class and forcing a reflow restarts the keyframes.
-    sub.classList.remove("annot");
-    void sub.offsetWidth;
-    sub.classList.add("annot");
-  };
-
-  // Start as the last word settles: its long ease-out already looks done about
-  // 55% of the way in. Timed from the word's own animation rather than from when
-  // this script ran, so slow connections don't add a pause. If the words already
-  // finished (the animation is gone), play() runs at once.
-  const words = [...sub.querySelectorAll(".w")];
-  const wordIn = words.at(-1)?.getAnimations().find((a) => a.animationName === "word-in");
-  if (phone.matches) { /* no timer on phones */ } else if (wordIn) {
-    const t = wordIn.effect.getComputedTiming();
-    setTimeout(play, Math.max(0, t.delay + t.duration * 0.55 - (wordIn.currentTime ?? 0)));
-  } else play();
-  sub.addEventListener("mouseenter", play);
-
-  // ::first-line doesn't reach into the inline-block word spans, so mark the
-  // first line's words ourselves to keep it in the darker text colour.
-  // Also mark words that start a line: a keyword there anchors its tag to its
-  // left edge, so a right-aligned tag (layout) can't run off the panel. And mark
-  // keywords whose left-anchored tag would run past the copy's right edge (a
-  // keyword near the end of a line), so their tag anchors to the right instead,
-  // and the reverse: a right-anchored tag (layout) on a keyword near the start of
-  // a line would run past the copy's left edge, so it anchors to the left.
-  const markFirstLine = () => {
-    if (!words.length) return;
-    const top = words[0].offsetTop;
-    const left = words[0].offsetLeft;
-    const box = sub.getBoundingClientRect();
-    const right = box.right;
-    words.forEach((w) => {
-      w.classList.toggle("l1", Math.abs(w.offsetTop - top) < 2);
-      w.classList.toggle("ls", Math.abs(w.offsetLeft - left) < 2);
-      const tag = w.querySelector(".tag");
-      if (!tag) return;
-      const r = w.getBoundingClientRect();
-      w.classList.toggle("le", r.left - 2 + tag.offsetWidth > right);
-      w.classList.toggle("lo", !!w.querySelector(".kw-layout") && r.right + 6 - tag.offsetWidth < box.left);
-    });
-  };
-  markFirstLine();
-  // fonts.ready can resolve before the web font is even requested; loadingdone
-  // fires after the swap, when line breaks may have changed.
-  document.fonts?.addEventListener("loadingdone", markFirstLine);
-  window.addEventListener("resize", markFirstLine);
 }
 
 // ---- manual snapshots: per-portal mini library + upload --------------------
@@ -1849,7 +1745,6 @@ function route() {
   const view = hash === "#collection" ? "collection" : hash === "#compare" ? "compare" : "gallery";
   const views = { gallery: "#galleryView", collection: "#collectionView", compare: "#analyticsView" };
   document.documentElement.dataset.view = view;
-  if (view === "gallery") startHeroAnnotations();
   for (const [v, sel] of Object.entries(views)) {
     const el = $(sel);
     if (el) el.hidden = v !== view;
@@ -1918,7 +1813,6 @@ initCompareButton();
 initFilterEdges();
 initAnPortalRow();
 trackTopbarHeight();
-if (document.documentElement.dataset.view === "gallery") startHeroAnnotations();
 // The phone menu can open before route() runs: name the current item for screen readers now (CSS already colours it).
 document.querySelector(`.topnav-link[data-nav="${document.documentElement.dataset.view}"]`)?.setAttribute("aria-current", "page");
 // data-booted: the first route() has run. It scrolls to the top, so tests that scroll wait for this first.

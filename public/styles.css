@@ -3,6 +3,10 @@
 :root{
   /* Palette sampled from the Optikka reference: greige sand, coffee brown, soft coral. */
   /* The site orange is --brand, with --brand-text for small orange text (public/buttons.css, loaded on every page). */
+  /* The homepage hero (the diagonal header): its own orange, paper and ink. --brand (#c44c1c) is a different orange. */
+  --hero-orange:#c23a10;
+  --hero-paper:#fff8ec;
+  --hero-ink:#161514;
   --cf-text:#423217;
   --cf-text-soft:#6f5e47;
   --cf-bg-page:#e7dfd4;
@@ -89,259 +93,112 @@ img{display:block;max-width:100%;height:auto} /* height:auto keeps width/height 
 
 main{max-width:var(--maxw);margin:0 auto;padding:0 var(--page-gap) 64px}
 
-/* ---------- hero / refined brutalism ---------- */
-.hero{
-  position:relative;margin-top:8px;margin-bottom:28px;padding:38px 0 44px;
-  isolation:isolate;
+/* ---------- hero: the diagonal header ---------- */
+/* An orange panel with the title set at -20 degrees, and below it a row of paper cards along the same angle, one per
+   archived week of one product (src/hero.ts renders it, public/diagonal-header.js moves it). The card row is an SVG
+   with a 1240 x 600 viewBox: at a 1240px wide panel one unit is one pixel. Everything is sized from the panel's own
+   width (container queries and cqw on .hero), not the window's: the panel is 1240px wide only from a 1400px window.
+   Colours: --hero-orange, --hero-paper and --hero-ink (:root above). Paper on the orange is 5.1:1. */
+.hero{container-type:inline-size;margin:8px 0 28px;padding-top:22px}
+.dh{
+  --card-radius:13px; /* SVG units: half the panel's corner radius once scaled */
+  position:relative;overflow:hidden;border-radius:26px;background:var(--hero-orange);color:var(--hero-paper);
 }
-.hero::before,.hero::after{
-  content:"";position:absolute;z-index:-2;pointer-events:none;
-  -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 58%,rgba(0,0,0,.55) 78%,transparent 100%);
-  mask-image:linear-gradient(180deg,#000 0%,#000 58%,rgba(0,0,0,.55) 78%,transparent 100%);
-}
-.hero::before{
-  inset:-46px calc(50% - 50vw) -92px;
-  background:
-    radial-gradient(circle at 18% 18%,rgba(66,50,23,.18),transparent 34%),
-    radial-gradient(circle at 82% 28%,color-mix(in srgb,var(--brand) 12%,transparent),transparent 26%),
-    linear-gradient(115deg,rgba(66,50,23,.15),transparent 32%,rgba(66,50,23,.10) 78%,rgba(66,50,23,.22));
-  opacity:.42;
-}
-.hero::after{
-  inset:-46px calc(50% - 50vw) -92px;
-  background-image:
-    repeating-linear-gradient(0deg,rgba(66,50,23,.08) 0 1px,transparent 1px 7px),
-    repeating-linear-gradient(90deg,rgba(66,50,23,.06) 0 1px,transparent 1px 9px);
-  mix-blend-mode:multiply;opacity:.10;
-}
-.hero-frame{
-  /* No inset: the black panel fills the frame, so its left and right edges line up with the filter bar (.controls),
-     the "Week of …" heading row and the card grid below. The frame keeps the outer radius and the shadow. */
-  position:relative;border-radius:24px;padding:0; /* the portfolio's cover radius, at every width */
-  box-shadow:0 44px 90px -50px rgba(21,14,5,.75),0 12px 30px -22px rgba(21,14,5,.9);
-}
-/* The dark timeline hero (docs/prototypes/timeline-hero.html): a 2.2:1 charcoal panel, the type in the left third and,
-   right of it, a strip of one product's weekly wireframes (public/timeline-hero.js, markup from src/wireframe.ts).
-   Contrast on --night: --ink 18:1, --ink-soft 6.7:1, --brand-glow 7.6:1. */
-.hero-panel{
-  --night:#0b0b0c;
-  --ink:#f2f0ec;
-  --ink-soft:rgba(242,240,236,.6);
-  --brand-glow:#ec8a5f;
-  position:relative;width:100%;aspect-ratio:2.2/1;min-height:420px;overflow:hidden;border-radius:inherit; /* the frame's radius */
-  background:var(--night);color:var(--ink);isolation:isolate;
-}
-.hero-grain{position:absolute;inset:-50%;z-index:2;pointer-events:none;opacity:.11;mix-blend-mode:screen;
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  animation:grain 1s steps(6) infinite}
-.hero-panel[data-timeline="paused"] .hero-grain{animation-play-state:paused}
-@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}60%{transform:translate(-2%,-1%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}}
-@media (prefers-reduced-motion:reduce){.hero-grain{animation:none}}
+.dh-frame{position:relative;height:600px}
 
-/* The timeline strip. Each frame is a week: its label above ("W15 · Nov 16"), then a 16:10 screen with the regions of
-   that week's published analysis (sidebar, top bar, heading, message box, cards). Frames are joined by a thin line,
-   except after the latest (the loop's seam). Without the script (and with reduced motion) the strip ends at the right
-   with the latest week; the script adds copies and moves the track (.is-moving) with a transform only; the track's own box never changes,
-   so nothing shifts. */
-.hero-timeline{
-  --tl-w:clamp(92px,8.2vw,124px);--tl-gap:clamp(22px,2.2vw,32px);--tl-pad:var(--hero-pad-r,34px);
-  --tl-label:18px;--tl-h:calc(var(--tl-w) * .625);
-  grid-column:2;grid-row:2;align-self:center;position:relative;z-index:1;pointer-events:auto;
-  margin-right:calc(-1 * var(--hero-pad-r,34px)); /* bleeds to the panel's right edge */
-  padding-bottom:30px;margin-bottom:-30px; /* the hover label's room, kept out of the centring */
-}
-.tl-view{position:relative;overflow:hidden;height:calc(var(--tl-label) + 8px + var(--tl-h) + 20px); /* room for the brackets */
-  -webkit-mask-image:linear-gradient(90deg,transparent,#000 56px);mask-image:linear-gradient(90deg,transparent,#000 56px)}
-/* one fixed box, the view's width less the right padding; frames line up at its right end and overflow to the left */
-.tl-track{position:absolute;top:6px;left:0;right:var(--tl-pad);display:flex;justify-content:flex-end;gap:var(--tl-gap);will-change:transform}
-.tl-frame{flex:0 0 var(--tl-w);display:flex;flex-direction:column;gap:8px;color:inherit;text-decoration:none;outline:none}
-.tl-label{height:var(--tl-label);font:400 13px/var(--tl-label) var(--font-sans);letter-spacing:.01em;color:var(--ink-soft);white-space:nowrap;font-variant-numeric:tabular-nums}
-.tl-frame.is-latest .tl-label{color:var(--brand-glow)}
-.tl-screen{position:relative;display:block;width:var(--tl-w);height:var(--tl-h);border-radius:6px;background:#131315;
-  box-shadow:inset 0 0 0 1px rgba(242,240,236,.14);transition:box-shadow .2s}
-.tl-screen svg{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:inherit}
-/* the thin line to the next week, through the screens' middle */
-.tl-frame:not(.is-latest) .tl-screen::after{content:"";position:absolute;left:100%;top:50%;width:var(--tl-gap);height:1px;background:rgba(242,240,236,.18)}
-.tl-frame:has(+ .is-latest) .tl-screen::after{background:linear-gradient(90deg,rgba(242,240,236,.18),rgba(196,76,28,.75))} /* the line into the latest week */
-/* The loop's seam (moving strip only, public/timeline-hero.js): after the latest week the strip breaks for one empty
-   slot before the oldest week comes round again. The line fades out of the latest and fades into the oldest, with
-   nothing between, so the strip reads as ending and starting over, not as going back in time. */
-.hero-timeline{--tl-seam:calc(var(--tl-w) + var(--tl-gap))}
-.tl-track.is-moving > .tl-frame.is-latest + .tl-frame{margin-left:var(--tl-seam)}
-.tl-track.is-moving > .tl-frame.is-latest:not(:last-child) .tl-screen::after,
-.tl-track.is-moving > .tl-frame.is-latest + .tl-frame .tl-screen::before{content:"";position:absolute;top:50%;height:1px;
-  width:calc((var(--tl-seam) + var(--tl-gap)) * .38);pointer-events:none}
-.tl-track.is-moving > .tl-frame.is-latest:not(:last-child) .tl-screen::after{left:100%;background:linear-gradient(90deg,rgba(196,76,28,.75),rgba(196,76,28,0))}
-.tl-track.is-moving > .tl-frame.is-latest + .tl-frame .tl-screen::before{right:100%;background:linear-gradient(90deg,rgba(242,240,236,0),rgba(242,240,236,.18))}
-.tl-screen rect{vector-effect:non-scaling-stroke;stroke-width:1px}
-.tl-screen .w-sb{fill:rgba(242,240,236,.1)}
-.tl-screen .w-tb{fill:rgba(242,240,236,.065)}
-.tl-screen .w-hd{fill:rgba(242,240,236,.34)}
-.tl-screen .w-in{fill:rgba(242,240,236,.06);stroke:rgba(242,240,236,.6)}
-.tl-screen .w-cd{fill:rgba(242,240,236,.025);stroke:rgba(242,240,236,.24)}
-.tl-frame:hover .tl-screen{box-shadow:inset 0 0 0 1px rgba(242,240,236,.42)}
-.tl-frame:focus-visible .tl-screen{outline:2px solid var(--brand-glow);outline-offset:2px}
-/* The latest week: a thin brand border and a soft glow, and the camera-focus brackets, which lock when it settles. */
-.tl-frame.is-latest .tl-screen{box-shadow:inset 0 0 0 1px var(--brand),0 0 22px -6px rgba(196,76,28,.55)}
-.tl-lock{position:absolute;inset:-7px;pointer-events:none;transform:scale(1.12);opacity:.7;transition:transform .32s cubic-bezier(.23,1,.32,1),opacity .2s}
-.tl-lock i{position:absolute;width:10px;height:10px;border:0 solid rgba(242,240,236,.7);transition:border-color .2s}
-.tl-lock i:nth-child(1){left:0;top:0;border-left-width:1px;border-top-width:1px}
-.tl-lock i:nth-child(2){right:0;top:0;border-right-width:1px;border-top-width:1px}
-.tl-lock i:nth-child(3){left:0;bottom:0;border-left-width:1px;border-bottom-width:1px}
-.tl-lock i:nth-child(4){right:0;bottom:0;border-right-width:1px;border-bottom-width:1px}
-.tl-frame.is-locked .tl-lock,.tl-track:not(.is-moving) .is-latest .tl-lock{transform:scale(1);opacity:1}
-.tl-frame.is-locked .tl-lock i,.tl-track:not(.is-moving) .is-latest .tl-lock i{border-color:var(--brand-glow)}
-/* "ChatGPT · Week of Nov 16, 2026", under the frame a pointer or keyboard focus is on (placed by the script) */
-.tl-tip{position:absolute;left:0;top:0;padding:4px 8px;border-radius:6px;background:rgba(242,240,236,.94);color:#0b0b0c;
-  font:500 12px/1.2 var(--font-mono);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s}
-.tl-tip.is-on{opacity:1}
-@media (prefers-reduced-motion:reduce){.tl-lock,.tl-lock i,.tl-screen,.tl-tip{transition:none}}
+/* Card row. Each card's look moves (.dh-move); its hit area (.dh-hit, added by the script) stays still while the
+   cards move, so a lifted card never slides out from under the pointer. */
+.dh-scene{position:absolute;left:0;bottom:0;width:100%;height:100%;display:block;overflow:visible}
+.dh-move{transition:transform .5s cubic-bezier(.7,0,.2,1)}
+.dh-week{cursor:pointer;outline:none}
+.dh-week.is-empty{cursor:default}
+.dh.is-live .dh-move{pointer-events:none}
+.dh-hit{fill:none;pointer-events:all}
+.dh-card{rx:var(--card-radius)}
+.dh-face{fill:var(--hero-paper);stroke:var(--hero-ink);stroke-width:1.6}
+.dh-week text{font:700 32px var(--font-sans);fill:var(--hero-paper);opacity:0}
+.dh-week.is-on .dh-face{fill:var(--hero-ink)}
+.dh-week.is-on text{opacity:1}
+.dh-viewer{outline:none}
+.dh-viewer .dh-back{fill:var(--hero-paper)}
+.dh-viewer .dh-edge{fill:none;stroke:var(--hero-ink);stroke-width:1.6}
+.dh-viewer path{stroke:var(--hero-ink);stroke-width:1.6}
+.dh-viewer text{font:700 25px var(--font-sans);fill:var(--hero-ink);text-anchor:end}
+.dh-viewer:focus-visible .dh-edge,.dh-week:focus-visible .dh-face{stroke:var(--hero-paper);stroke-width:5}
 
-/* The type, over the panel: the stats in the top row on the right; below them the copy in the left column and the
-   timeline right of it, centred in the space between the stats and the panel's bottom edge. The gap under the stats
-   equals the bottom padding, so the centring is even; public/hero-align.js then lines the title's last baseline up
-   with the frames and centres what is visible of the two (title to sub, week labels to frames) in that space. */
-.hero-layer{position:absolute;inset:0;z-index:3;display:grid;grid-template-rows:auto 1fr;
-  /* The copy starts nearer the middle (--hero-pad-l); the stats keep their padding on the right (--hero-pad-r). The copy
-     column keeps the right edge it had with equal padding, 46% of the panel's width inside that padding, so it narrows
-     from the left only and stays clear of the timeline: 46% of the content box less .54 of the extra left padding. */
-  --hero-pad-l:clamp(40px,5vw,72px);--hero-pad-r:34px;--copy-share:46%;--copy-rest:.54;
-  grid-template-columns:minmax(0,calc(var(--copy-share) - (var(--hero-pad-l) - var(--hero-pad-r)) * var(--copy-rest))) 1fr;
-  --layer-pad:30px;padding:var(--layer-pad) var(--hero-pad-r) var(--layer-pad) var(--hero-pad-l);gap:var(--layer-pad) 16px;pointer-events:none}
-.hero-copy{grid-column:1;grid-row:2;align-self:center;display:grid;gap:18px}
-.hero-title{
-  font-size:clamp(42px,6.4vw,74px);line-height:.9;font-weight:700;
-  letter-spacing:0;margin:0;max-width:9ch;color:var(--ink);
+/* Copy */
+.dh-copy{position:absolute;inset:0;pointer-events:none}
+.dh-title,.dh-sub,.dh .stats{position:absolute;margin:0}
+.dh-title{
+  left:40px;top:254px;font:700 118px/.92 var(--font-sans);letter-spacing:-.025em;
+  white-space:nowrap;transform-origin:0 100%;transform:rotate(-20deg);
 }
-/* True 90% leading: each mask is one .9em line box, so baselines sit .9em apart. In Afacad the line box holds the
-   cap tops (.14em below its top) but not the descender of "y" (.09em below its bottom), so each mask's clip area reaches
-   .1em above and .13em below its line through padding, and negative margins keep that out of the layout. The whole
-   overlap sits on margin-bottom (-.23em): split across two adjacent margins it would collapse to the larger one.
-   The last mask keeps its bottom room in the layout, so the "y" never hangs into the gap above the sub.
-   The line starts 125% (1.125em) down: below the mask's clip edge (1.03em) even for the cap tops (.14em). */
-.title-mask{display:block;overflow:hidden;padding:.1em 0 .13em;margin:0 0 -.23em}
-.title-mask:first-child{margin-top:-.1em}
-.title-mask:last-child{margin-bottom:0}
-/* Zero-size marks on each title line's baseline and on the sub's last baseline: public/hero-align.js centres the
-   title and sub on the panel with them and lines the title's last one up with the timeline's frames. */
-.title-base,.sub-base{display:inline-block;width:0;height:0;vertical-align:baseline}
-.title-line{display:block;transform:translateY(125%);animation:title-rise .8s cubic-bezier(.16,1,.3,1) forwards;will-change:transform}
-.title-mask:nth-child(1) .title-line{animation-delay:0s}
-.title-mask:nth-child(2) .title-line{animation-delay:.08s}
-.title-mask:nth-child(3) .title-line{animation-delay:.16s}
-@keyframes title-rise{to{transform:translateY(0)}}
-@media (prefers-reduced-motion:reduce){.title-line{animation:none;transform:none}}
-.hero-sub{margin:0;max-width:42ch;color:var(--ink-soft);font-size:clamp(14px,calc(1.75vw - 2px),20px);line-height:1.18;letter-spacing:-.035em;pointer-events:auto}
-.hero-sub::first-line{color:var(--ink)}
-.hero-sub em{font-style:normal;font-weight:400;color:var(--brand-glow)}
+.dh-sub{left:64px;bottom:56px;width:300px;font-size:18px;line-height:1.35}
+.dh .stats{left:64px;bottom:150px;display:flex;gap:24px;padding:0;white-space:nowrap}
+.dh .stat{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+.dh .stat dd{margin:0;font-size:30px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
+.dh .stat dt{font-size:15px}
 
-/* hero motion: sub copy rises word by word, keywords get design annotations */
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
-/* Words breathe in as one soft wave, left to right: each fades up from a slight drop, starting
-   at its character offset (--c) in the sentence. Durations overlap their neighbours many times
-   over, so no word pops on its own. Keep this to opacity and transform: Chrome runs those on the
-   compositor, so the wave keeps moving while analytics and app.js busy the main thread around 1s.
-   Adding filter:blur() moves it back to the main thread, and it froze there on reload. */
-.hero-sub .w{display:inline-block;
-  animation:word-in .9s cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(.15s + var(--c)*5ms)}
-@keyframes word-in{
-  from{opacity:0;transform:translateY(.16em)}
-  to{opacity:1;transform:none}
+/* Pause */
+.dh-pause{
+  position:absolute;z-index:2;right:16px;top:16px;width:44px;height:44px;padding:0;
+  display:flex;align-items:center;justify-content:center;
+  border:1.6px solid var(--hero-paper);border-radius:50%;background:none;color:var(--hero-paper);cursor:pointer;
 }
-.hero-sub .w.l1{color:var(--ink)} /* first line, marked by app.js; ::first-line can't style inline-blocks */
-.hero-sub .kw{position:relative;display:inline-block}
-.hero-sub .ann{position:absolute;pointer-events:none;opacity:0}
-.hero-sub .tag{
-  /* Centred on the line above: the 19px tag's middle at half a line (.59em of the sub at line-height 1.18) above this
-     line. Written as 50% of the keyword's box, which is one line tall, because em here would be the tag's own 10px. */
-  bottom:calc(150% - 9.5px);left:-2px;display:flex;align-items:center;gap:5px;white-space:nowrap;
-  font-family:var(--font-mono);font-size:10px;font-weight:500;line-height:1;text-transform:uppercase;letter-spacing:.06em;
-  background:var(--ink);color:var(--night);padding:5px 7px 4px;border-radius:5px;
+.dh-pause:focus-visible{outline:3px solid var(--hero-paper);outline-offset:3px}
+
+/* Panel 912-1239px: the same composition, scaled with the panel */
+@container (width < 1240px){
+  .dh{--card-radius:16px}
+  .dh-frame{height:max(48.4cqw,520px)}
+  .dh-scene{height:48.4cqw}
+  .dh-title{font-size:9.52cqw;left:3.2cqw;top:20.5cqw}
+  .dh-sub,.dh .stats{left:5.2cqw}
+  .dh-sub{bottom:44px;width:min(300px,31.5cqw);font-size:17px}
+  .dh .stats{bottom:134px;gap:18px}
 }
-.hero-sub .tag.orange{background:var(--brand);color:#fff}
-.hero-sub .kw-layout .tag{left:auto;right:-6px}
-.hero-sub .w.le .tag{left:auto;right:-6px} /* tag would run past the copy's right edge (marked by app.js): anchor it right */
-.hero-sub .w.ls .tag{left:-2px;right:auto} /* keyword starts a line (marked by app.js): keep its tag inside the panel */
-.hero-sub .w.lo .tag{left:-2px;right:auto} /* right-anchored tag would run past the copy's left edge (marked by app.js) */
-.hero-sub .box{inset:-3px -6px -2px;border:1.5px solid var(--brand)}
-.hero-sub .box i{position:absolute;width:6px;height:6px;box-sizing:border-box;background:var(--night);border:1.5px solid var(--brand)}
-.hero-sub .box i:nth-child(1){top:-3.75px;left:-3.75px}
-.hero-sub .box i:nth-child(2){top:-3.75px;right:-3.75px}
-.hero-sub .box i:nth-child(3){bottom:-3.75px;left:-3.75px}
-.hero-sub .box i:nth-child(4){bottom:-3.75px;right:-3.75px}
-.hero-sub .rule{left:0;right:0;bottom:-3px;height:1.5px;background:var(--ink);transform-origin:left}
-.hero-sub .rule.o{background:var(--brand)}
-.hero-sub .bars{display:inline-flex;align-items:flex-end;gap:2px;height:9px}
-.hero-sub .bars b{width:3px;background:currentColor}
-.hero-sub .bars b:nth-child(1){height:9px}
-.hero-sub .bars b:nth-child(2){height:6px}
-.hero-sub .bars b:nth-child(3){height:3px}
-.hero-sub .sw{width:9px;height:9px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 1.5px #fff} /* the tag's hex, ringed so it shows on the orange tag */
-/* annotations play only while .annot is on (added/replayed by app.js) */
-.hero-sub.annot .tag{animation:ann-tag 1.7s cubic-bezier(.16,1,.3,1) both}
-.hero-sub.annot .box{animation:ann-box 1.7s cubic-bezier(.16,1,.3,1) both}
-.hero-sub.annot .rule{animation:ann-rule 1.7s cubic-bezier(.16,1,.3,1) both}
-.hero-sub.annot .sw{animation:ann-sw 1.7s ease-out both}
-.hero-sub.annot .kw-layout .ann{animation-delay:0s}
-/* Each tag hands off to the next the moment it fades out: by 1.5s the outgoing tag is at 1%
-   opacity and the incoming one reaches 30% within 10ms. No gap, and no visible overlap where
-   hierarchy and colour share a spot on mobile. */
-.hero-sub.annot .kw-hier .ann{animation-delay:1.5s}
-.hero-sub.annot .kw-colour .ann,.hero-sub.annot .kw-colour .sw{animation-delay:3s}
-@keyframes ann-tag{
-  0%{opacity:0;transform:translateY(5px)}
-  10%,82%{opacity:1;transform:none}
-  92%,100%{opacity:0;transform:translateY(-3px)}
+/* Panel 560-911px: the title spans the panel, the whole card row shows, the copy runs along the bottom */
+@container (width < 912px){
+  .dh{--card-radius:18px}
+  .dh-frame{height:103cqw}
+  .dh-scene{width:123.8cqw;height:59.9cqw;left:-42.6cqw;top:15.6cqw;bottom:auto}
+  .dh-title{font-size:12.7cqw;left:3.6cqw;top:32.6cqw}
+  .dh-sub{left:auto;right:5cqw;bottom:5cqw;width:38cqw;font-size:max(16px,2.3cqw);text-wrap:balance}
+  .dh .stats{left:5cqw;bottom:5cqw;gap:16px}
 }
-/* negative insets keep the corner handles, which overhang the frame, from being clipped */
-@keyframes ann-box{
-  0%{opacity:1;clip-path:inset(-4px 100% -4px -4px)}
-  16%,82%{opacity:1;clip-path:inset(-4px -4px -4px -4px)}
-  100%{opacity:0;clip-path:inset(-4px -4px -4px -4px)}
+@container (width < 632px){
+  .dh-sub{width:36cqw}
+  .dh .stat dt{font-size:13px}
+  .dh .stats{gap:12px}
 }
-@keyframes ann-rule{
-  0%{opacity:1;transform:scaleX(0)}
-  16%,82%{opacity:1;transform:scaleX(1)}
-  100%{opacity:0;transform:scaleX(1)}
+/* Panel under 560px: a two-line title, the cards run off the right edge, the copy flows below them */
+@container (width < 560px){
+  .dh{--card-radius:17px;border-radius:20px}
+  .dh-frame{height:auto;padding-top:152cqw;padding-bottom:36px}
+  .dh-scene{width:206.7cqw;height:100cqw;left:-74.4cqw;top:25cqw}
+  .dh-copy{position:relative;inset:auto;padding:0 24px}
+  .dh-title{white-space:normal;width:88cqw;font-size:16.5cqw;line-height:.9;left:11.5cqw;top:-117cqw}
+  .dh-sub,.dh .stats{position:static;width:auto}
+  .dh-sub{font-size:18px}
+  .dh .stat dt{font-size:15px}
+  .dh .stats{margin-top:28px;gap:22px}
 }
-@keyframes ann-sw{0%,12%{background:#fff}40%,100%{background:var(--brand)}}
+@container (width < 343px){
+  .dh-copy{padding:0 18px}
+  .dh .stat dt{font-size:13px}
+  .dh .stats{gap:12px}
+  .dh-pause{right:10px;top:8px;width:40px;height:40px}
+}
+/* Panel 300px and under (a 320px window): no room for the stats; 360px phones and up keep them. */
+@container (width <= 300px){
+  .dh .stats{display:none}
+}
 @media (prefers-reduced-motion:reduce){
-  .hero-sub .w,.title-line{animation:none;opacity:1;transform:none;clip-path:none;filter:none}
-  .hero-sub .ann{display:none}
+  .dh-move{transition:none}
+  .dh-pause{display:none}
 }
-.stats{grid-column:2;grid-row:1;justify-self:end;display:flex;gap:30px;margin:0;padding:0}
-.stat dt{font-family:var(--font-mono);font-size:12px;text-transform:uppercase;letter-spacing:.10em;color:var(--ink-soft)}
-.stat-short{display:none}
-.stat dd{margin:2px 0 0;font-family:var(--font-mono);font-size:22px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
-.stat-count{display:inline-block}
-/* With JavaScript the numbers wait for /api/stats, then count up from 0 (app.js renderStats). Hidden, not removed, so
-   they keep their space; shown after 3s in case app.js never gets that far. */
-@media (prefers-reduced-motion:no-preference){html.js .stat dd:not([data-counted]){animation:stat-wait 0s 3s both}}
-@keyframes stat-wait{from{visibility:hidden}to{visibility:visible}}
 
-/* Wide desktop screens that are short (e.g. Windows laptops at 125–150% scaling, ~600–730px tall): the panel's height
-   follows the viewport too, so the filter bar starts in the first screen. The cap is 420px (at 900px tall and up): the
-   stats, then the copy and timeline with about 60px above and below them, not a bare lower half. The vh lines are the
-   fallback for browsers without svh. */
-@media(min-width:1181px){
-  .hero-panel{min-height:320px;max-height:clamp(320px,calc(170px + 28vh),420px);max-height:clamp(320px,calc(170px + 28svh),420px)}
-  .hero-title{font-size:clamp(42px,min(6.4vw,8.8vh),74px);font-size:clamp(42px,min(6.4vw,8.8svh),74px)}
-  .hero-sub{font-size:clamp(14px,calc(min(1.75vw,3.5vh) - 2px),20px);font-size:clamp(14px,calc(min(1.75vw,3.5svh) - 2px),20px)}
-}
-@media(min-width:1181px) and (max-height:820px){
-  .hero{margin-bottom:20px;padding:18px 0 22px}
-  .hero-layer{--hero-pad-r:30px;--layer-pad:22px}
-}
-/* Between phone and wide desktop the panel's height follows the title's size (7.2vw), leaving about 75px above and
-   below the copy and timeline. */
-@media(max-width:1180px) and (min-width:761px){
-  .hero-panel{aspect-ratio:auto;min-height:clamp(380px,calc(300px + 12vw),460px)}
-  /* the copy column is wider here, so the stats get the whole top row; the copy and the timeline stay centred on the
-     panel (the panel is tall enough that they clear the stats) */
-  .hero-layer{--copy-share:54%;--copy-rest:.46}
-  .stats{grid-column:1 / -1}
-  .hero-title{font-size:clamp(56px,7.2vw,74px)}
-}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 
 /* ---------- controls ---------- */
 /* One slim filter bar, pinned under the sticky top bar (--topbar-h is the top bar's measured height, set by app.js).
@@ -624,7 +481,7 @@ main{max-width:var(--maxw);margin:0 auto;padding:0 var(--page-gap) 64px}
 .topnav-link.active{color:var(--brand-text)}
 /* First paint: html[data-view] is set by the inline script in index.html's <head> from the hash, then kept in sync by
    route() in app.js. It shows the matching view (and marks its nav link) before app.js has loaded any data. A view
-   hidden this way never runs the hero's CSS animations. */
+   hidden this way has no layout, so the hero's slideshow stops (public/diagonal-header.js). */
 html[data-view="compare"] #galleryView,html[data-view="collection"] #galleryView{display:none}
 html[data-view="compare"] #analyticsView,html[data-view="collection"] #collectionView{display:block}
 /* #notes and #insights links: the <head> script is sending the browser to /changelog. */
@@ -712,63 +569,7 @@ html[data-view="compare"] .topnav-link[data-nav="compare"]{color:var(--brand-tex
   }
   .topnav-link{font-size:13px}
 
-
-  .hero{margin-top:6px;margin-bottom:24px;padding:16px 0 14px}
-  /* Phone hero: the stats, then the title and the sub, all still. No timeline (public/timeline-hero.js never adds it
-     here), no count-up (the final numbers show straight away), no title rise, word wave, annotations or moving grain.
-     The panel keeps the height it had with the strip (421px at 360px wide, 417px at 390, 437px at 430; about
-     338px + 21vw); long copy grows it instead of being clipped. The stats sit at the top, 28px in from the top and the
-     left like the title, in one row of three (labels over numbers). The title and sub are centred by their ink in the
-     space between the stats and the panel's bottom edge: the copy's margins are set so the room above the title's cap
-     tops equals the room below the sub's last line of text, at least 48px each. */
-  .hero-panel{
-    aspect-ratio:auto;
-    min-height:calc(338px + 21vw);
-    display:grid;
-  }
-  .hero-grain{animation:none}
-  .hero-layer{
-    position:relative;
-    inset:auto;
-    grid-template-columns:minmax(0,1fr);
-    grid-template-rows:auto 1fr;
-    padding:28px 28px 0;
-    gap:0;
-  }
-  .stats{
-    grid-column:1;
-    grid-row:1;
-    justify-self:stretch;
-    display:grid;
-    grid-template-columns:repeat(3,minmax(0,1fr));
-    grid-template-rows:auto auto;
-    grid-auto-flow:column; /* labels share row 1, numbers share row 2, so the numbers line up even if a label wraps */
-    gap:0 14px;
-  }
-  .stat{display:contents}
-  .stat dt{font-size:10px;letter-spacing:.06em;white-space:nowrap}
-  .stat dd{font-size:18px}
-  html.js .stat dd:not([data-counted]){animation:none} /* the numbers the page came with show at once: no wait for a count */
-  .hero-copy{
-    grid-row:2;
-    align-self:center;
-    gap:14px;
-    /* 48px of ink room above and below: the title's line box starts about 4px above its cap tops, the sub's ends about
-       1px below its ink. */
-    margin:44px 0 47px;
-  }
-  .hero-title{
-    font-size:clamp(34px,11vw,52px);
-    max-width:100%;
-    letter-spacing:0;
-  }
-  .hero-sub{
-    max-width:none;
-    font-size:14px;
-    line-height:1.22;
-  }
-  .title-line,.hero-sub .w{animation:none;transform:none;will-change:auto}
-  .hero-sub .ann{display:none}
+  .hero{margin-top:6px;margin-bottom:24px;padding-top:12px}
 
   .chip{
     flex:0 0 auto;
@@ -819,14 +620,7 @@ html[data-view="compare"] .topnav-link[data-nav="compare"]{color:var(--brand-tex
 @media(max-width:420px){
   .topbar{flex-direction:column;align-items:flex-start}
   .topnav{width:100%;justify-content:flex-start}
-  .hero-title{font-size:clamp(34px,10.5vw,46px)}
   .collection-grid{grid-template-columns:1fr}
-}
-
-/* Below 480px the full stat labels (12px) can't fit on one line: show short labels, keep the full text for screen readers. */
-@media(max-width:480px){
-  .stat-full{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
-  .stat-short{display:inline}
 }
 
 /* ---------- custom week dropdown (orange selection, no native blue) ---------- */

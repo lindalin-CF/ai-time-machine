@@ -37,7 +37,7 @@
   <meta name="twitter:image" content="https://ai-portal-library.dev/og-image-v4.png" />
   <meta name="twitter:image:alt" content="AI Interface Library" />
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"AI Interface Library","url":"https://ai-portal-library.dev/","description":"Weekly screenshots of AI chatbot interfaces — ChatGPT, Claude, Gemini, Perplexity, Copilot and more — on desktop and mobile, with design analysis and UI changes week by week.","inLanguage":"en","publisher":{"@type":"Person","name":"Linda"}}</script>
-  <!-- Hero title and sub copy font (all weights in one file): fetch it before CSS discovers it, so the swap doesn't shift the animated words. -->
+  <!-- The site font (all weights in one file): fetch it before CSS discovers it, so the hero's title doesn't swap late. -->
   <link rel="preload" href="/fonts/afacad-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/fonts/fonts.css" />
   <link rel="stylesheet" href="/buttons.css" />
@@ -60,51 +60,21 @@
 
   <main>
     <div id="galleryView">
-    <!-- hero -->
+    <!-- hero: the diagonal header. The Worker replaces the empty card row with the weeks of one product (src/hero.ts
+         heroHtml) and fills in the stats; public/diagonal-header.js moves the cards. Without the database the panel
+         keeps its size with the title, sentence and stats only. -->
     <section class="hero" aria-label="AI Interface Library overview">
-      <div class="hero-frame">
-        <div class="hero-panel">
-          <div class="hero-grain" aria-hidden="true"></div>
-
-          <div class="hero-layer">
-          <div class="hero-copy">
-            <h1 class="hero-title" aria-label="AI Interface Library">
-              <span class="title-mask"><span class="title-line">AI Interface<span class="title-base" aria-hidden="true"></span></span></span>
-              <span class="title-mask"><span class="title-line">Library<span class="title-base" aria-hidden="true"></span></span></span>
-            </h1>
-            <p class="hero-sub">
-              <span class="sr-only">Find UI references from AI products, updated weekly, and compare layout, hierarchy and colour for your next design.</span>
-              <span aria-hidden="true">
-              <span class="w" style="--c:0">Find</span>
-              <span class="w" style="--c:5">UI</span>
-              <span class="w" style="--c:8">references</span>
-              <span class="w" style="--c:19">from</span>
-              <span class="w" style="--c:24">AI</span>
-              <span class="w" style="--c:27">products,</span>
-              <span class="w" style="--c:37">updated</span>
-              <span class="w" style="--c:45">weekly,</span>
-              <span class="w" style="--c:53">and</span>
-              <span class="w" style="--c:57">compare</span>
-              <span class="w" style="--c:65"><span class="kw kw-layout">layout<span class="ann box" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="ann tag orange" aria-hidden="true">Layout · 4 × 3 grid</span></span>,</span>
-              <span class="w" style="--c:73"><span class="kw kw-hier">hierarchy<span class="ann rule" aria-hidden="true"></span><span class="ann tag" aria-hidden="true"><span class="bars"><b></b><b></b><b></b></span>H1 74 · Body 20</span></span></span>
-              <span class="w" style="--c:83">and</span>
-              <span class="w" style="--c:87"><span class="kw kw-colour">colour<span class="ann rule o" aria-hidden="true"></span><span class="ann tag orange" aria-hidden="true"><span class="sw"></span>#C44C1C</span></span></span>
-              <span class="w" style="--c:94">for</span>
-              <span class="w" style="--c:98">your</span>
-              <span class="w" style="--c:103"><em>next&nbsp;design</em>.<span class="sub-base" aria-hidden="true"></span></span>
-              </span>
-            </p>
-          </div>
-
-          <dl class="stats" id="stats">
-            <div class="stat"><dt>Screenshots</dt><dd data-stat="screenshots">–</dd></div>
-            <div class="stat"><dt><span class="stat-full">Portals tracked</span><span class="stat-short" aria-hidden="true">Portals</span></dt><dd data-stat="portals">–</dd></div>
-            <div class="stat"><dt><span class="stat-full">Weeks archived</span><span class="stat-short" aria-hidden="true">Weeks</span></dt><dd data-stat="weeks">–</dd></div>
-          </dl>
-
-          <!-- One product's weekly wireframes: the Worker renders them here (src/wireframe.ts timelineHtml), public/timeline-hero.js
-               moves them (prototype: docs/prototypes/timeline-hero.html). Left empty when the database can't be read. -->
-          <div class="hero-timeline" hidden></div>
+      <div class="dh">
+        <div class="dh-frame">
+          <svg class="dh-scene" viewBox="0 0 1240 600" aria-hidden="true"></svg>
+          <div class="dh-copy">
+            <h1 class="dh-title">AI Interface Library</h1>
+            <p class="dh-sub">Find UI references from AI products, updated weekly, and compare layout, hierarchy and colour for your next design.</p>
+            <dl class="stats" id="stats">
+              <div class="stat"><dt>Screenshots</dt><dd data-stat="screenshots">–</dd></div>
+              <div class="stat"><dt>Portals tracked</dt><dd data-stat="portals">–</dd></div>
+              <div class="stat"><dt>Weeks archived</dt><dd data-stat="weeks">–</dd></div>
+            </dl>
           </div>
         </div>
       </div>
@@ -270,8 +240,7 @@
     </dialog>
   </footer>
 
-  <script src="/timeline-hero.js" defer></script>
-  <script src="/hero-align.js" defer></script>
+  <script src="/diagonal-header.js" defer></script>
   <script src="/app.js" type="module"></script>
   <script src="/voice.js" type="module"></script>
   <script src="/footer-dialogs.js" defer></script>

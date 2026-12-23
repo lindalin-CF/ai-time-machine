@@ -245,7 +245,7 @@ describe('JSON-LD', () => {
       inLanguage: 'en', publisher: { '@type': 'Person', name: 'Linda' },
     }]);
     expect(INDEX_HTML).toContain('<link rel="canonical" href="https://ai-portal-library.dev/" />');
-    expect(INDEX_HTML).toContain('aria-label="AI Interface Library"'); // the visible site title
+    expect(INDEX_HTML).toContain('<h1 class="dh-title">AI Interface Library</h1>'); // the visible site title
   });
 
   it('portal hub: breadcrumb Home › Portal, and an ImageObject per screenshot shown', async () => {

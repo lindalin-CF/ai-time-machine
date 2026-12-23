@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { WEEKS, frames, openSite, probe } from './analytics-page';
-import { TIMELINE } from './timeline-fixture';
+import { heroFixture } from './hero-fixture';
 
 // Links to #compare and #collection show that view from the first paint (html[data-view], set by the
 // inline script in index.html's <head>), never the homepage; Compare opens in Canvas at 136%.
 
-const HERO_ANIMATIONS = ['title-rise', 'word-in', 'grain', 'ann-tag', 'ann-box', 'ann-rule', 'ann-sw'];
-const heroAnimations = (page: Page) => page.evaluate((names) =>
-  document.getAnimations().map((a) => (a as CSSAnimation).animationName).filter((n) => names.includes(n)), HERO_ANIMATIONS);
+/** The hero's slideshow state (public/diagonal-header.js): "running" only while the hero is on screen. */
+const slideshow = (page: Page) => page.locator('.dh').getAttribute('data-slideshow');
+const HERO = heroFixture(16);
 const pct = (page: Page) => page.locator('.anc-zoom-pct').textContent();
 const pressed = (page: Page, v: string) => page.locator(`.an-view [data-anview="${v}"]`).getAttribute('aria-pressed');
 
@@ -24,7 +24,7 @@ describe('first paint of view links (browser)', () => {
     ['#compare', '#analyticsView', 'compare', '#anCanvasWrap .anc-card img'],
     ['#collection', '#collectionView', 'collection', '.topnav-link.active'],
   ])('%s never shows the homepage and marks its nav link from the start', async (hash, view, nav, ready) => {
-    const page = await openSite(browser, hash, { initScript: probe(view, nav), timeline: TIMELINE });
+    const page = await openSite(browser, hash, { initScript: probe(view, nav), hero: HERO });
     await page.locator(ready).first().waitFor();
     await page.waitForTimeout(300);
     const log = await frames(page);
@@ -35,25 +35,21 @@ describe('first paint of view links (browser)', () => {
     expect(log[0].routed).toBe(false);
     if (view === '#analyticsView') expect(log[0].loading).toBe(true);
     expect(await page.evaluate(() => document.documentElement.dataset.view)).toBe(nav);
-    expect(await heroAnimations(page)).toEqual([]);
-    expect(await page.locator('.hero-sub').evaluate((el) => el.classList.contains('annot'))).toBe(false);
-    // The hidden hero's timeline never starts moving (public/timeline-hero.js).
-    expect(await page.locator('.hero-panel').getAttribute('data-timeline')).not.toBe('running');
+    // The hidden hero's slideshow never runs (no layout, so it is off screen).
+    expect(await slideshow(page)).toBe('stopped');
   });
 
-  it('the homepage still shows the hero and plays its animation', async () => {
-    const page = await openSite(browser, '', { timeline: TIMELINE });
+  it('the homepage still shows the hero and runs its slideshow', async () => {
+    const page = await openSite(browser, '', { hero: HERO, reducedMotion: 'no-preference' });
     expect(await page.evaluate(() => document.documentElement.dataset.view)).toBe('gallery');
     expect(await page.locator('.hero').isVisible()).toBe(true);
     expect(await page.locator('#analyticsView').isVisible()).toBe(false);
-    expect(await heroAnimations(page)).toEqual(expect.arrayContaining(['title-rise', 'word-in', 'grain']));
-    await page.locator('.hero-sub.annot').waitFor({ state: 'attached', timeout: 5000 });
-    expect(await page.locator('.hero-panel').getAttribute('data-timeline')).toBe('running');
+    await expect.poll(() => slideshow(page)).toBe('running');
     expect(await page.locator('.topnav-link.active').getAttribute('data-nav')).toBe('gallery');
   });
 
   it('navigating keeps html[data-view] in sync, and the hero starts when the homepage is first shown', async () => {
-    const page = await openSite(browser, '#compare');
+    const page = await openSite(browser, '#compare', { hero: HERO, reducedMotion: 'no-preference' });
     await page.locator('#anCanvasWrap .anc-card img').first().waitFor();
     const viewIs = (v: string) => page.waitForFunction((v) => document.documentElement.dataset.view === v, v);
     await page.locator('.topnav-link[data-nav="collection"]').click();
@@ -66,7 +62,7 @@ describe('first paint of view links (browser)', () => {
     expect(await page.evaluate(() => document.documentElement.dataset.view)).toBe('gallery');
     expect(await page.locator('.hero').isVisible()).toBe(true);
     expect(await page.locator('#collectionView').isVisible()).toBe(false);
-    await page.locator('.hero-sub.annot').waitFor({ state: 'attached', timeout: 5000 });
+    await expect.poll(() => slideshow(page)).toBe('running');
   });
 
   it('without JavaScript the homepage shows as before', async () => {

@@ -2,6 +2,7 @@
 // for the Analytics canvas browser tests. Nothing leaves the test host.
 import { readFileSync } from 'node:fs';
 import type { Browser, Page } from 'playwright';
+import { HERO_SLOT } from '../../src/hero';
 
 const PUBLIC = new URL('../../public/', import.meta.url);
 const INDEX_HTML = readFileSync(new URL('index.html', PUBLIC), 'utf8').replace('<html lang="en"', '<html data-consent="not-required" lang="en"');
@@ -35,18 +36,20 @@ const PORTALS: Portal[] = [{ slug: 'chatgpt', name: 'ChatGPT', brand: '#10a37f' 
 const captures = (week: string, portals: Portal[], metrics: Record<string, unknown>, statuses: Record<string, string>) =>
   ({ week, label: weekLabel(week), captures: portals.map((p) => cap(p.slug, p.name, week, metrics[`${p.slug}@${week}`] ?? null, statuses[`${p.slug}@${week}`] ?? 'ok')) });
 
-type SiteOpts = { width?: number; height?: number; hasTouch?: boolean; isMobile?: boolean; deviceScaleFactor?: number; timeline?: string; javaScriptEnabled?: boolean; reducedMotion?: 'reduce' | 'no-preference'; clipboard?: boolean; storage?: Record<string, string>; initScript?: string; shotShaped?: boolean; shotPng?: Buffer; weeks?: string[]; clock?: boolean; pages?: Record<string, string>;
+type SiteOpts = { width?: number; height?: number; hasTouch?: boolean; isMobile?: boolean; deviceScaleFactor?: number; hero?: string; javaScriptEnabled?: boolean; reducedMotion?: 'reduce' | 'no-preference'; clipboard?: boolean; storage?: Record<string, string>; initScript?: string; shotShaped?: boolean; shotPng?: Buffer; weeks?: string[]; clock?: boolean; pages?: Record<string, string>;
   portals?: Portal[]; metrics?: Record<string, unknown>; statuses?: Record<string, string>; stats?: Stats; statsDelay?: number;
   /** Products whose captures have no screenshot (image null); products whose /img/ screenshots answer 404. */
-  noImage?: string[]; brokenImages?: string[] };
+  noImage?: string[]; brokenImages?: string[];
+  /** ms every /img/ response waits before it is sent. */
+  imgDelay?: number };
 type Stats = { screenshots: number; portals: number; weeks: number };
 
 /** The homepage at `hash` ("" for the gallery), loaded. `storage` is put in localStorage and `initScript` runs before the page does;
  * `weeks` (newest first) replaces the archived weeks, `portals` the products, and `metrics` (by "<slug>@<week>") gives captures their metrics; `statuses` (same keys) their status ('ok' by default). `pages` serves more HTML pages by path (for example a server-rendered portal page), and `shotPng` is the image every /img/ path returns. `clock` installs Playwright's fake timers before the page runs (time still
  * flows until a test pauses it with pauseClock()). `stats` is rendered into the page, as the Worker does, and returned by /api/stats
- * `statsDelay` ms after it is asked for. The hero's timeline strip is left out unless `timeline` gives its markup (as the
- * Worker renders it, src/wireframe.ts timelineHtml); public/timeline-hero.js runs only then, so the many pages tests leave
- * open until the file ends don't all animate. */
+ * `statsDelay` ms after it is asked for. The hero's card row is left out unless `hero` gives its markup (as the Worker
+ * renders it, src/hero.ts heroHtml; tests/unit/hero-fixture.ts); public/diagonal-header.js does nothing without it, so the
+ * many pages tests leave open until the file ends don't all run a slideshow. */
 export async function openSite(browser: Browser, hash: string, opts: SiteOpts = {}): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: opts.width ?? 1280, height: opts.height ?? 900 }, hasTouch: opts.hasTouch, isMobile: opts.isMobile, deviceScaleFactor: opts.deviceScaleFactor, javaScriptEnabled: opts.javaScriptEnabled, reducedMotion: opts.reducedMotion });
   if (opts.clipboard) await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://site.test' });
@@ -56,7 +59,7 @@ export async function openSite(browser: Browser, hash: string, opts: SiteOpts = 
     const url = new URL(route.request().url());
     if (url.host !== 'site.test') return route.abort();
     if (url.pathname === '/') {
-      const html = opts.timeline ? INDEX_HTML.replace('<div class="hero-timeline" hidden></div>', opts.timeline) : INDEX_HTML;
+      const html = opts.hero ? INDEX_HTML.replace(HERO_SLOT, opts.hero) : INDEX_HTML;
       return route.fulfill({ contentType: 'text/html', body: opts.stats ? withStats(html, opts.stats) : html });
     }
     if (url.pathname === '/api/stats' && (opts.stats || opts.statsDelay)) {
@@ -72,8 +75,8 @@ export async function openSite(browser: Browser, hash: string, opts: SiteOpts = 
     if (url.pathname === '/api/portals' && opts.portals) return route.fulfill({ json: { portals: opts.portals } });
     if (url.pathname === '/api/weeks' && opts.weeks) return route.fulfill({ json: { weeks: opts.weeks.map((week) => ({ week, label: weekLabel(week) })) } });
     if (API[url.pathname]) return route.fulfill({ json: API[url.pathname] });
-    if (url.pathname === '/timeline-hero.js' && !opts.timeline) return route.fulfill({ contentType: 'text/javascript', body: '' });
     if (url.pathname.startsWith('/img/') && opts.brokenImages?.some((slug) => url.pathname.includes(`/${slug}.`))) return route.fulfill({ status: 404, body: 'not found' });
+    if (url.pathname.startsWith('/img/') && opts.imgDelay) await new Promise((r) => setTimeout(r, opts.imgDelay));
     if (url.pathname.startsWith('/img/')) return route.fulfill({ contentType: 'image/png', body: opts.shotPng ?? (opts.shotShaped ? SHOT_PNG : PNG) });
     if (url.pathname.startsWith('/agents/')) return route.fulfill({ status: 404, body: '' });
     try {
