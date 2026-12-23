@@ -228,7 +228,7 @@ describe('diagonal header (browser)', () => {
       const m = await page.evaluate(() => {
         const panel = document.querySelector('.dh')!.getBoundingClientRect();
         const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
-        // The stats are hidden on the smallest phones (panel 300px and under); what shows must fit.
+        // The stats are hidden on phones (panel under 560px); what shows must fit.
         const copy = ['.dh-sub', '.dh .stats'].filter((sel) => document.querySelector(sel)!.checkVisibility()).map(r);
         // Every card's face (and the viewer) as a screen quad.
         const quads = [...document.querySelectorAll<SVGGraphicsElement>('.dh-face, .dh-viewer .dh-back')].map((f) => {
@@ -256,13 +256,32 @@ describe('diagonal header (browser)', () => {
     }
   }, 60_000);
 
-  it('phones: the stats hide only on a panel of 300px or less', async () => {
-    for (const [width, shown] of [[320, false], [360, true], [375, true], [390, true], [430, true]] as const) {
+  it('phones hide the stats and end the panel with the sentence; tablet and desktop show the live stats', async () => {
+    for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
       const page = await openSite(browser, '', { width, hero: heroFixture(16), reducedMotion: 'reduce', stats: { screenshots: 277, portals: 15, weeks: 19 } });
-      expect(await page.locator('.dh .stats').isVisible(), `${width}px`).toBe(shown);
+      const m = await page.evaluate(() => {
+        const panel = document.querySelector('.dh')!.getBoundingClientRect(), sub = document.querySelector('.dh-sub')!;
+        return {
+          shown: document.querySelector('.dh .stats')!.checkVisibility(),
+          values: [...document.querySelectorAll('.dh .stat dd')].map((d) => d.textContent!.trim()),
+          height: panel.height,
+          below: panel.bottom - sub.getBoundingClientRect().bottom,
+          margin: getComputedStyle(sub).marginBottom,
+        };
+      });
+      if (width < 560) {
+        expect(m.shown, `${width}px`).toBe(false);
+        // Nothing takes the stats' place: the sentence is last, with only the frame's 28px below it.
+        expect(m.margin, `${width}px`).toBe('0px');
+        expect(Math.round(m.below), `${width}px`).toBe(28);
+        if (width === 390) expect(Math.abs(m.height - 633), '390px panel height').toBeLessThan(6);
+      } else {
+        expect(m.shown, `${width}px`).toBe(true);
+        expect(m.values, `${width}px`).toEqual(['277', '15', '19']);
+      }
       await page.context().close();
     }
-  });
+  }, 60_000);
 
   it('phones: the title starts well below the top edge, clears the pause button, and no lifted card 3 to 9 touches it', async () => {
     for (const width of [320, 360, 375, 390, 430]) {

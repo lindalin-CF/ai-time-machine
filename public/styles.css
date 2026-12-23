@@ -171,27 +171,20 @@ main{max-width:var(--maxw);margin:0 auto;padding:0 var(--page-gap) 64px}
   .dh .stat dt{font-size:13px}
   .dh .stats{gap:12px}
 }
-/* Panel under 560px: a two-line title, the cards run off the right edge, the copy flows below them */
+/* Panel under 560px: a two-line title, the cards run off the right edge, the sentence flows below them and ends
+   the panel. The stats show only on tablet and desktop. */
 @container (width < 560px){
   .dh{--card-radius:17px;border-radius:20px}
-  .dh-frame{height:auto;padding-top:152cqw;padding-bottom:36px}
+  .dh-frame{height:auto;padding-top:152cqw;padding-bottom:28px}
   .dh-scene{width:206.7cqw;height:100cqw;left:-74.4cqw;top:25cqw}
   .dh-copy{position:relative;inset:auto;padding:0 24px}
   .dh-title{white-space:normal;width:88cqw;font-size:16.5cqw;line-height:.9;left:11.5cqw;top:-117cqw}
-  .dh-sub,.dh .stats{position:static;width:auto}
-  .dh-sub{font-size:18px}
-  .dh .stat dt{font-size:15px}
-  .dh .stats{margin-top:28px;gap:22px}
+  .dh-sub{position:static;width:auto;font-size:18px}
+  .dh .stats{display:none}
 }
 @container (width < 343px){
   .dh-copy{padding:0 18px}
-  .dh .stat dt{font-size:13px}
-  .dh .stats{gap:12px}
   .dh-pause{right:10px;top:8px;width:40px;height:40px}
-}
-/* Panel 300px and under (a 320px window): no room for the stats; 360px phones and up keep them. */
-@container (width <= 300px){
-  .dh .stats{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   .dh-move{transition:none}
