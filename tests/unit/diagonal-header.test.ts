@@ -274,7 +274,7 @@ describe('diagonal header (browser)', () => {
         // Nothing takes the stats' place: the sentence is last, with only the frame's 28px below it.
         expect(m.margin, `${width}px`).toBe('0px');
         expect(Math.round(m.below), `${width}px`).toBe(28);
-        if (width === 390) expect(Math.abs(m.height - 633), '390px panel height').toBeLessThan(6);
+        if (width === 390) expect(Math.abs(m.height - 654), '390px panel height').toBeLessThan(6);
       } else {
         expect(m.shown, `${width}px`).toBe(true);
         expect(m.values, `${width}px`).toEqual(['277', '15', '19']);
@@ -315,7 +315,7 @@ describe('diagonal header (browser)', () => {
         return { panel: { left: panel.left, top: panel.top, right: panel.right }, pause: { left: pb.left, top: pb.top, right: pb.right, bottom: pb.bottom },
           pauseGap: Math.min(...w.__title.map((t) => w.__gap(t, pause))) };
       });
-      // At 390px the highest letter sits about 65px below the panel's top edge: the first paper-coloured pixel row of
+      // At 390px the highest letter sits about 57px below the panel's top edge: the first paper-coloured pixel row of
       // the panel (the title is the only paper above the cards), leaving out the pause button.
       if (width === 390) {
         const shot = (await page.screenshot()).toString('base64');
@@ -332,8 +332,8 @@ describe('diagonal header (browser)', () => {
             }
           return null;
         }, { src: `data:image/png;base64,${shot}`, panel: setup.panel, pause: setup.pause });
-        expect(top).toBeGreaterThan(58);
-        expect(top).toBeLessThan(72);
+        expect(top).toBeGreaterThan(50);
+        expect(top).toBeLessThan(64);
       }
       expect(setup.pauseGap, `${width}px pause`).toBeGreaterThan(8);
       for (let i = 3; i <= 9; i++) {

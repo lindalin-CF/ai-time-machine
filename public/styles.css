@@ -51,13 +51,18 @@
   --radius-sm:10px;
   --shadow-sm:0 1px 2px rgba(66,50,23,.06),0 8px 24px -18px rgba(66,50,23,.25);
   /* The page's frame, as on the portfolio site (Framer): content at most 1400px wide including its side gaps,
-     centred, with one fixed side gap per breakpoint (80px from 1200px, 40px at 810-1199px, 20px below 810px). The
-     top bar, the hero banner, the filter bar, the grid and the footer all share it, so they don't scale with the window. */
+     centred, with one fixed side gap per breakpoint (80px from 1200px, 40px at 810-1199px, 20px at 600-809px, 8px
+     below 600px). The top bar, the hero banner, the filter bar, the grid and the footer all share it, so they don't
+     scale with the window. On phones (below 600px) text that sits straight on the page background moves a further
+     --text-inset (8px) in, so it starts 16px from the screen edge, while panels and cards use the 8px gap ("phones:
+     text inset" near the end of this file). */
   --maxw:1400px;
   --page-gap:80px;
+  --text-inset:0px;
 }
 @media(max-width:1199px){:root{--page-gap:40px}}
 @media(max-width:809px){:root{--page-gap:20px}}
+@media (max-width:599px){:root{--page-gap:8px;--text-inset:8px}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{
@@ -175,8 +180,8 @@ main{max-width:var(--maxw);margin:0 auto;padding:0 var(--page-gap) 64px}
    the panel. The stats show only on tablet and desktop. */
 @container (width < 560px){
   .dh{--card-radius:17px;border-radius:20px}
-  .dh-frame{height:auto;padding-top:152cqw;padding-bottom:28px}
-  .dh-scene{width:206.7cqw;height:100cqw;left:-74.4cqw;top:25cqw}
+  .dh-frame{height:auto;padding-top:148cqw;padding-bottom:28px}
+  .dh-scene{width:206.7cqw;height:100cqw;left:-74.4cqw;top:21cqw}
   .dh-copy{position:relative;inset:auto;padding:0 24px}
   .dh-title{white-space:normal;width:88cqw;font-size:16.5cqw;line-height:.9;left:11.5cqw;top:-117cqw}
   .dh-sub{position:static;width:auto;font-size:18px}
@@ -788,9 +793,11 @@ html[data-view="compare"] .topnav-link[data-nav="compare"]{color:var(--brand-tex
 /* ---------- mobile fixes: compact week filter + one-line top menu ---------- */
 @media(max-width:760px){
   .topbar{align-items:center;gap:10px;flex-wrap:nowrap;padding:14px var(--page-gap)}
-  .wordmark{flex:1 1 auto;font-size:13px;letter-spacing:.01em;white-space:nowrap;overflow:hidden}
+  /* No overflow:hidden here: it cut the dot's round glow off flat on its left. The text clips and ellipsizes on its
+     own (.wordmark-text), as a flex item that may shrink to nothing. */
+  .wordmark{flex:1 1 auto;font-size:13px;letter-spacing:.01em;white-space:nowrap;overflow:visible}
   .wordmark-dot{flex:0 0 auto}
-  .wordmark-text{max-width:100%}
+  .wordmark-text{flex:0 1 auto;max-width:100%}
   .topnav{margin-left:auto;flex:0 0 auto;display:flex;gap:14px;flex-wrap:nowrap;justify-content:flex-end;white-space:nowrap}
   .topnav-link{font-size:13px;white-space:nowrap}
 }
@@ -1098,3 +1105,16 @@ html[data-view="compare"] .topnav-link[data-nav="compare"]{color:var(--brand-tex
 .an-mcmp .an-cmp-list li::marker{color:var(--cf-text-soft)}
 .an-mcmp .an-cmp-empty{color:var(--cf-text-soft)}
 .an-mcmp .an-cmp-note{font-size:13px;color:var(--cf-text-soft);font-style:italic;margin:0 0 4px}
+
+/* ---------- phones: text inset ---------- */
+/* Below 600px the side gap is 8px (:root above): the hero panel, the filter bar, the cards and the other panels
+   reach it, and so do the controls at a row's ends (the menu button, "This week's changes", the week dropdown).
+   Text sitting straight on the page background goes --text-inset further in, 16px from the screen edge. */
+@media (max-width:599px){
+  .topbar{padding-left:calc(var(--page-gap) + var(--text-inset));padding-right:var(--page-gap)}
+  .section-head h2,
+  .collection-headings,.collection-actions .weekpick label,
+  .analytics-head,
+  .foot-left{padding-inline:var(--text-inset)}
+  .sitefoot{padding-inline:var(--page-gap)}
+}
