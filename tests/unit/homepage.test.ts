@@ -13,38 +13,19 @@ describe('homepage (public/index.html)', () => {
     expect(html).not.toContain('AI Surface');
   });
 
-  it('has the new hero subtitle and keeps the search description for meta, og and twitter', () => {
+  it('has the hero sentence and keeps the search description for meta, og and twitter', () => {
     const SUBTITLE = 'Find UI references from AI products, updated weekly, and compare layout, hierarchy and colour for your next design.';
     const DESCRIPTION = 'Weekly screenshots of AI chatbot interfaces — ChatGPT, Claude, Gemini, Perplexity, Copilot and more — on desktop and mobile, with design analysis and UI changes week by week.';
     for (const tag of ['name="description"', 'property="og:description"', 'name="twitter:description"']) {
       expect(html).toContain(`<meta ${tag} content="${DESCRIPTION}" />`);
     }
-    // The hero joins the last two words with &nbsp; so they never wrap apart (::first-line stops text-wrap:pretty working),
-    // and colours them orange (--brand-glow) with <em>.
-    const hero = html.match(/<p class="hero-sub">\s*([\s\S]*?)\s*<\/p>/)![1];
-    expect(hero).toContain('<em>next&nbsp;design</em>.');
-    // Screen readers get the sentence from .sr-only; the animated word spans are aria-hidden.
-    expect(hero.match(/<span class="sr-only">([^<]*)<\/span>/)![1]).toBe(SUBTITLE);
-    // The visible words, minus their keyword annotations, must spell the same sentence.
-    const visible = hero
-      .replace(/<span class="sr-only">[^<]*<\/span>/, '')
-      .replace(/<span class="(?:bars|sw)">(?:<b><\/b>)*<\/span>/g, '')
-      .replace(/<span class="ann[^"]*"[^>]*>[^<]*(?:<i><\/i>)*<\/span>/g, '')
-      .replace(/<[^>]+>/g, '')
-      .replace(/&nbsp;/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    expect(visible).toBe(SUBTITLE);
-    // Each word's --c is its character offset in the sentence (the word-in delay is timed from it).
-    const offsets = [...hero.matchAll(/<span class="w" style="--c:(\d+)">(.*?)<\/span>\s*(?=<span class="w"|<\/span>\s*$)/gs)]
-      .map((m) => [Number(m[1]), m[2].replace(/<span class="ann[\s\S]*?<\/span><\/span>|<[^>]+>/g, '').replace(/&nbsp;/g, ' ')]);
-    expect(offsets.length).toBe(17);
-    for (const [c, word] of offsets) expect(SUBTITLE.slice(c as number, (c as number) + (word as string).length)).toBe(word);
-    // The three annotated keywords, in order.
-    expect([...hero.matchAll(/class="kw (kw-[a-z]+)">(\w+)/g)].map((m) => `${m[1]}:${m[2]}`)).toEqual(['kw-layout:layout', 'kw-hier:hierarchy', 'kw-colour:colour']);
-    expect(hero).toContain('Layout · 4 × 3 grid');
-    expect(hero).toContain('H1 74 · Body 20');
-    expect(hero).toContain('#C44C1C');
+    // The plain sentence: no keyword annotations, no word-by-word spans.
+    expect(html).toContain(`<p class="dh-sub">${SUBTITLE}</p>`);
+    expect(html).not.toMatch(/class="(w|kw|ann)[ "]/);
+    // The page's only h1 in the Library view is the hero's title.
+    const gallery = html.slice(html.indexOf('<div id="galleryView">'), html.indexOf('<!-- /galleryView -->'));
+    expect(gallery.match(/<h1[\s>]/g)).toHaveLength(1);
+    expect(gallery).toContain('<h1 class="dh-title">AI Interface Library</h1>');
     expect(html).not.toMatch(/visual\s+design\s+system/i);
     expect(html).not.toContain('A living reference');
   });

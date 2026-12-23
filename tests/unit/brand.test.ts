@@ -4,7 +4,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { handleChangelog } from '../../src/portal-page';
 import { openSite } from './analytics-page';
 
-// The site's one orange (public/buttons.css): --brand for fills, rings, the hero and the voice button; --brand-text,
+// The site's one orange (public/buttons.css): --brand for fills, rings and the voice button; --brand-text,
 // the same hue darkened, for small orange text. The old #eb622c / #cc501e oranges are gone from the code.
 
 const CSS = readFileSync(new URL('../../public/buttons.css', import.meta.url), 'utf8');
@@ -43,6 +43,15 @@ describe('brand tokens', () => {
     it(`--brand-text on ${name} (${bg}) is at least 4.5:1`, () => expect(contrast(BRAND_TEXT, bg)).toBeGreaterThanOrEqual(4.5));
   }
 
+  it('the hero\'s own colours (public/styles.css): paper text on the orange is at least 4.5:1', () => {
+    const styles = readFileSync('public/styles.css', 'utf8');
+    const hero = (name: string) => styles.match(new RegExp(`--hero-${name}:(#[0-9a-f]{6});`))![1];
+    expect([hero('orange'), hero('paper'), hero('ink')]).toEqual(['#c23a10', '#fff8ec', '#161514']);
+    expect(contrast(hero('paper'), hero('orange'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(hero('paper'), hero('ink'))).toBeGreaterThanOrEqual(4.5); // the date on the black card
+    expect(contrast(hero('ink'), hero('paper'))).toBeGreaterThanOrEqual(4.5); // the portal name on the viewer
+  });
+
   it('no old orange is left in the site code', () => {
     const OLD = /#(eb622c|cc501e|c84e1d|b8461a|a83f15|ff6633|d94f22)\b|rgba\((235, ?98, ?44|255, ?102, ?51|217, ?79, ?34)|--cf-orange/i;
     const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
@@ -62,7 +71,7 @@ describe('brand colours in the browser', () => {
 
   const color = (page: Page, sel: string, prop: string) => page.locator(sel).first().evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 
-  it('homepage: primary button, voice button, nav item, links and the hero annotations use the tokens', async () => {
+  it('homepage: primary button, voice button, nav item and links use the tokens; the hero keeps its own', async () => {
     const page = await openSite(browser, '', { width: 1440 });
     await page.locator('#grid .card').first().waitFor();
     await page.locator('.voice-fab').waitFor();
@@ -73,14 +82,9 @@ describe('brand colours in the browser', () => {
     await expect.poll(() => color(page, '#grid .details-link', 'color')).toBe(rgb(BRAND_TEXT));
     await expect.poll(() => color(page, '.wordmark-dot', 'background-color')).toBe(rgb(BRAND));
 
-    // Hero annotations, at the end of their animation.
-    await page.evaluate(() => document.querySelectorAll('.hero-sub *').forEach((el) => el.getAnimations().forEach((a) => a.finish())));
-    await expect.poll(() => color(page, '.hero-sub .tag.orange', 'background-color')).toBe(rgb(BRAND));
-    await expect.poll(() => color(page, '.hero-sub .box', 'border-top-color')).toBe(rgb(BRAND));
-    await expect.poll(() => color(page, '.hero-sub .rule.o', 'background-color')).toBe(rgb(BRAND));
-    await expect.poll(() => color(page, '.hero-sub .kw-colour .sw', 'background-color')).toBe(rgb(BRAND));
-    // The colour tag names the colour it shows.
-    expect((await page.locator('.hero-sub .kw-colour .tag').textContent())!.trim()).toBe(BRAND.toUpperCase());
+    // The hero has its own orange, paper and ink (public/styles.css), not --brand.
+    await expect.poll(() => color(page, '.dh', 'background-color')).toBe(rgb('#c23a10'));
+    await expect.poll(() => color(page, '.dh', 'color')).toBe(rgb('#fff8ec'));
     await page.context().close();
   });
 

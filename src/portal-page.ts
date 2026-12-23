@@ -31,6 +31,11 @@ export function shotUrl(key: string | null, slug: string, capturedAt: string): s
   return `/img/${key}?v=${Date.parse(capturedAt) || 0}`;
 }
 
+/** A portal's page for a week: the hub for the latest week, as the Library cards link (public/app.js portalHref). */
+export function portalWeekPath(slug: string, week: string, latest: string | null): string {
+  return !latest || week === latest ? `/portals/${slug}` : `/portals/${slug}/${week}`;
+}
+
 function shortText(s: string, max: number): string {
   const t = s.replace(/\s+/g, " ").trim();
   return t.length <= max ? t : t.slice(0, max - 1).replace(/\s+\S*$/, "") + "…";

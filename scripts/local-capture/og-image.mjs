@@ -1,13 +1,12 @@
-// Renders the 1200x630 link-preview image (public/og-image-v4.png) from the homepage's dark timeline hero.
+// Renders the 1200x630 link-preview image (public/og-image-v<n>.png) from the homepage's diagonal header.
 //
 //   node og-image.mjs <output.png> [homepage URL] [screenshots,portals,weeks]
 //
-// The page is rendered with prefers-reduced-motion: reduce, so the timeline is its still strip (the latest week locked
-// at the right end, public/timeline-hero.js), the title and words are shown in place, and the keyword annotations don't
-// appear. The homepage must come from a Worker with data (the strip is rendered by it, src/homepage.ts). The hero
-// frame (1144px wide on any wide screen) is cropped with the cream page around it at the 1200:630 shape and scaled to
-// 1200 wide, so the frame fills the same 1013px of the image the old layout gave it (a 1056px placed image, 24px of page
-// each side) with no seam between the page and a flat canvas. The page is 1440px wide to have room for that margin. The stats are the live site's (https://ai-portal-library.dev/api/stats); they fall back to the argument
+// The page is rendered with prefers-reduced-motion: reduce, so the card row is still (the Worker's first state: one
+// week lifted and black, its screenshot in the viewer; public/diagonal-header.js) and there is no pause button. The
+// homepage must come from a Worker with data (the card row is rendered by it, src/hero.ts). The hero panel (1240 x 600
+// at the 1440px wide page) is cropped with 40px of the cream page each side, at the 1200:630 shape, and scaled to 1200
+// wide. The stats are the live site's (https://ai-portal-library.dev/api/stats); they fall back to the argument
 // (default: the original image's numbers) when the site can't be reached. Never write straight over an existing file.
 import fs from "node:fs";
 import puppeteer from "puppeteer";
@@ -27,31 +26,30 @@ const liveStats = await live("/api/stats");
 const [screenshots, portals, weeks] = liveStats ? [liveStats.screenshots, liveStats.portals, liveStats.weeks].map(String) : statsArg.split(",");
 console.log(`stats ${screenshots}, ${portals}, ${weeks} (${liveStats ? "live" : "argument"})`);
 
-// Software rendering, so the film grain and the glow come out the same on every machine.
+// Software rendering, so the image comes out the same on every machine.
 const browser = await puppeteer.launch({ args: ["--disable-gpu"] });
 try {
   const page = await browser.newPage();
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
-  await page.setViewport({ width: 1440, height: 1200 }); // tall enough for the hero's 500px panel (its height follows the viewport below 900px)
+  await page.setViewport({ width: 1440, height: 1200 }); // the panel is 1240px wide from a 1400px wide page
   await page.goto(url, { waitUntil: "networkidle0" });
-  await page.waitForFunction(() => document.querySelector(".hero-panel")?.dataset.timeline === "still", { timeout: 15_000 });
+  await page.waitForFunction(() => document.querySelector(".dh")?.dataset.slideshow === "still", { timeout: 15_000 });
   const frame = await page.evaluate(async ({ screenshots, portals, weeks }) => {
     await document.fonts.ready;
     const set = (k, v) => { document.querySelector(`[data-stat="${k}"]`).textContent = v; };
     set("screenshots", screenshots); set("portals", portals); set("weeks", weeks);
     // The crop reaches above and below the hero: hide the top bar and what follows the hero, without moving anything.
     for (const el of document.querySelectorAll(".topbar, #galleryView > :not(.hero)")) el.style.visibility = "hidden";
-    // The hero's warm wash and grid (.hero::before, ::after) start 46px above it; the crop reaches higher than that,
-    // so stretch them to the top of the page, or the image gets a flat band along its top edge.
-    document.head.append(Object.assign(document.createElement("style"), { textContent: ".hero::before,.hero::after{top:-200px!important}" }));
+    // The viewer's screenshot is an SVG <image>: wait for it to be decoded.
+    const shot = document.querySelector(".dh-viewer image")?.getAttribute("href");
+    if (shot) await Object.assign(new Image(), { src: shot }).decode().catch(() => {});
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // one extra frame after the edits
-    const r = document.querySelector(".hero-frame").getBoundingClientRect();
+    const r = document.querySelector(".dh").getBoundingClientRect();
     return { x: r.left + window.scrollX, y: r.top + window.scrollY, width: r.width, height: r.height };
   }, { screenshots, portals, weeks });
 
-  // Scaled by 1056/1192 (the old placed image over its crop), the frame keeps its size in the image; the crop is the
-  // whole 1200x630 at that scale, centred on the frame.
-  const scale = 1056 / 1192, cropW = Math.round(1200 / scale), cropH = Math.round(630 / scale);
+  // The panel and 40px of page each side make the crop's width; its height is the 1200:630 shape, centred on the panel.
+  const cropW = Math.round(frame.width + 80), cropH = Math.round(cropW * 630 / 1200);
   const clip = { x: frame.x - (cropW - frame.width) / 2, y: frame.y - (cropH - frame.height) / 2, width: cropW, height: cropH };
   const crop = await page.screenshot({ clip, encoding: "base64" });
 
