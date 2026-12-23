@@ -10,5 +10,6 @@ export function heroData(real: number, blanks = 3): HeroData {
   return { slug: 'claude', name: 'Claude', latest: weeks[0].week, weeks };
 }
 
-/** The markup for openSite({ hero }). */
-export const heroFixture = (real = 16, blanks = 3) => heroHtml(heroData(real, blanks), 'site.test');
+/** The markup for openSite({ hero }). `snow`: as in the snow's week (src/snow.ts); off by default, so the visual
+ * baselines and the other hero tests never see it. */
+export const heroFixture = (real = 16, blanks = 3, snow = false) => heroHtml(heroData(real, blanks), 'site.test', snow);

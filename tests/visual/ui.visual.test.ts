@@ -110,7 +110,8 @@ import { HERO_SLOT } from '../../src/hero';
 test.each([[1440, 900], [1024, 900], [768, 1024], [430, 932], [390, 844], [375, 812], [360, 780], [320, 640]])('Homepage diagonal hero at %ipx', async (width, height) => {
   await page.viewport(width, height);
   // A still stand-in for every week's screenshot, so the baseline doesn't depend on a real capture.
-  const row = heroFixture(16).replace(/\/img\/shots\/[^"]+/g, '/samples/claude.svg');
+  // Snow off (no Christmas-week label, no public/snow.js), so the baselines are the same all year.
+  const row = heroFixture(16, 3, false).replace(/\/img\/shots\/[^"]+/g, '/samples/claude.svg');
   const hero = indexHtml.match(/<section class="hero"[\s\S]*?<\/section>/)![0]
     .replace(HERO_SLOT, row)
     .replace(/(<dd data-stat="screenshots">)–/, '$1277').replace(/(<dd data-stat="portals">)–/, '$115').replace(/(<dd data-stat="weeks">)–/, '$119');
@@ -121,5 +122,6 @@ test.each([[1440, 900], [1024, 900], [768, 1024], [430, 932], [390, 844], [375, 
   await document.fonts.ready;
   await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
   await new Promise((r) => setTimeout(r, 300)); // the SVG <image> has no load promise
+  expect(document.querySelector('.dh-snow')).toBeNull();
   await expect.element(page.getByTestId('hero')).toMatchScreenshot(`homepage-diagonal-hero-${width}`);
 });

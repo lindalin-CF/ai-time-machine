@@ -5,6 +5,7 @@ import { heroWeeks, heroHtml, HERO_SLOT } from "./hero";
 import { esc, jsonLdScript, ORIGIN, FEED_URL, FEED_DESCRIPTION, SITE_PERSON, LICENSE_URL } from "./portal-page";
 import { SYSTEM_TEST_WEEKS } from "./analysis";
 import { consentMode, withConsentAttr } from "./consent";
+import { snowOn, SNOW_SCRIPT } from "./snow";
 
 type Stats = Awaited<ReturnType<typeof statsPayload>>;
 type Captures = { week?: string; label: string; captures: { slug: string; portal: string; company: string; status: string }[] } | null;
@@ -68,6 +69,12 @@ export function renderHomepage(html: string, stats: Stats, latest: Captures, cov
     .replace(/(<ul class="portal-index" id="portalIndex"[^>]*>)(<\/ul>)/, (_, open: string, close: string) => `${open}${items}${items ? "\n      " : ""}${close}`);
 }
 
+/** The page with the snow's script after the hero's own one (or before </body> if that tag ever moves). */
+export function withSnow(html: string): string {
+  const after = '<script src="/diagonal-header.js" defer></script>';
+  return html.includes(after) ? html.replace(after, () => `${after}\n  ${SNOW_SCRIPT}`) : html.replace("</body>", () => `  ${SNOW_SCRIPT}\n</body>`);
+}
+
 export async function handleHomepage(request: Request, env: Env): Promise<Response> {
   // A fresh GET so conditional request headers never turn the asset into an empty 304.
   const asset = await env.ASSETS.fetch(new Request(new URL("/", request.url)));
@@ -80,6 +87,9 @@ export async function handleHomepage(request: Request, env: Env): Promise<Respon
   headers.set("cache-control", "private, no-cache");
 
   let body = html;
+  const url = new URL(request.url);
+  // Christmas week (src/snow.ts): one script tag, nothing at all outside it.
+  const snow = snowOn(url);
   try {
     const week = await latestWeek(env);
     const [stats, latest, weeks, hero] = await Promise.all([
@@ -89,11 +99,12 @@ export async function handleHomepage(request: Request, env: Env): Promise<Respon
       heroWeeks(env).catch((err) => { console.error("hero weeks failed:", err); return null; }),
     ]);
     const archived = weeks.map((w) => w.week).filter((w) => !SYSTEM_TEST_WEEKS.includes(w)); // newest first
-    const heroMarkup = hero ? heroHtml(hero, new URL(request.url).hostname) : null;
+    const heroMarkup = hero ? heroHtml(hero, url.hostname, snow) : null;
     body = renderHomepage(html, stats, latest, archived.length ? { from: archived.at(-1)!, to: archived[0] } : null, heroMarkup);
   } catch (err) {
     console.error("homepage render failed; serving the static page:", err);
   }
+  if (snow) body = withSnow(body);
   body = withConsentAttr(body, consentMode(request));
   return new Response(request.method === "HEAD" ? null : body, { status: asset.status, headers });
 }
