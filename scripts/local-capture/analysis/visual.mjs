@@ -15,8 +15,13 @@
  * No subagent, file or earlier session can approve a visual: these steps are run by the main agent only.
  *
  * USAGE (from scripts/local-capture/):
- *   node analysis/visual.mjs preview <slug> <week> --before x,y,w,h [--after x,y,w,h] --sentence "<change sentence>"
+ *   node analysis/visual.mjs preview <slug> <week> --before x,y,w,h [--after x,y,w,h] [--chip left|right] [--band] --sentence "<change sentence>"
  *   node analysis/visual.mjs build <slug> <week> --approved
+ *
+ * Chip placement (saved in visual-suggestion.json, reused by build):
+ *   --chip left|right  which top corner of each half the chip sits in (default left). Pick the corner that is empty.
+ *   --band             when neither top corner is empty: a band in the page colour above each crop holds the chip,
+ *                      so the chip covers nothing. Each half is then BAND px taller.
  *
  * Files in analysis/work/<slug>/<week>/ (never overwritten: an earlier image is renamed with a UTC timestamp first):
  *   visual-preview.png, visual-suggestion.json   (preview)
@@ -61,6 +66,31 @@ export function parseBox(s) {
   return n;
 }
 
+/**
+ * Narrowest crop a visual may use: the width of the chatgpt 2026-12-07 visual (box 0,95,340,…), the template.
+ * Visuals render 1:1, so a narrower crop is a small image that the page would scale up (blurry, with an oversized chip).
+ */
+export const MIN_VISUAL_WIDTH = 340;
+
+/** Throws unless the box is at least MIN_VISUAL_WIDTH wide. */
+export function checkBoxWidth(box, label = "crop") {
+  if (!Array.isArray(box) || !(box[2] >= MIN_VISUAL_WIDTH)) {
+    throw new Error(`${label} box ${Array.isArray(box) ? box.join(",") : box} is ${Array.isArray(box) ? box[2] : "?"}px wide; a visual needs at least ${MIN_VISUAL_WIDTH}px (the chatgpt 2026-12-07 template width), or the page scales it up and it looks blurry. Widen the box (for example start at x=0 and include more of the empty area).`);
+  }
+  return box;
+}
+
+/** Height of the --band strip above each crop: the chip (8px offset + 27px pill) plus 1px. */
+export const BAND = 36;
+
+/** Chip placement options, as saved in visual-suggestion.json. Defaults: chip "left", band false. */
+export function chipOptions({ chip, band } = {}) {
+  const c = chip ?? "left";
+  if (c !== "left" && c !== "right") throw new Error(`chip must be "left" or "right" (got "${chip}")`);
+  if (band !== undefined && typeof band !== "boolean") throw new Error(`band must be true or false (got "${band}")`);
+  return { chip: c, band: band === true };
+}
+
 /** PNG width and height from the IHDR chunk. */
 export function pngSize(buf) {
   if (buf.length < 24 || buf.readUInt32BE(0) !== 0x89504e47) throw new Error("not a PNG");
@@ -77,22 +107,28 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 
 /**
  * The HTML template: two halves stacked, previous on top, each a window onto its screenshot at 1:1, with a chip in the
- * top-left corner. Both boxes must have the same width; heights may differ.
+ * top-left (chip "left") or top-right (chip "right") corner. With band, each half has a BAND px strip in the page colour
+ * above the crop and the chip sits in it. Both boxes must have the same width; heights may differ.
  */
-export function visualHtml({ before, after, fontDataUrl }) {
+export function visualHtml({ before, after, fontDataUrl, chip, band }) {
   if (before.box[2] !== after.box[2]) throw new Error(`the two crop boxes must have the same width (${before.box[2]} vs ${after.box[2]})`);
+  const opts = chipOptions({ chip, band });
   const width = before.box[2];
   const half = (h, cls) => {
     const [x, y, w, hh] = h.box;
-    return `<div class="half ${cls}" style="width:${w}px;height:${hh}px;background-image:url(${h.dataUrl});background-position:-${x}px -${y}px;background-size:${h.size.width}px ${h.size.height}px">`
-      + `<span class="chip"><b>${esc(h.word)}</b> · <span class="when">${esc(h.date)}</span></span></div>`;
+    const shot = `width:${w}px;height:${hh}px;background-image:url(${h.dataUrl});background-position:-${x}px -${y}px;background-size:${h.size.width}px ${h.size.height}px`;
+    const chipHtml = `<span class="chip"><b>${esc(h.word)}</b> · <span class="when">${esc(h.date)}</span></span>`;
+    return opts.band
+      ? `<div class="half band ${cls}" style="width:${w}px"><div class="shot" style="${shot}"></div>${chipHtml}</div>`
+      : `<div class="half ${cls}" style="${shot}">${chipHtml}</div>`;
   };
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 ${fontDataUrl ? `@font-face{font-family:'Afacad';font-style:normal;font-weight:400 700;src:url(${fontDataUrl}) format('woff2')}` : ""}
 html,body{margin:0;padding:0;background:${STYLE.gapColor}}
 .visual{display:flex;flex-direction:column;gap:${STYLE.gap}px;width:${width}px;background:${STYLE.gapColor}}
-.half{position:relative;overflow:hidden;background-repeat:no-repeat;image-rendering:pixelated}
-.chip{position:absolute;left:12px;top:8px;display:inline-flex;align-items:center;gap:5px;padding:4px 11px 5px;border-radius:999px;
+.half,.shot{position:relative;overflow:hidden;background-repeat:no-repeat;image-rendering:pixelated}
+.half.band{padding-top:${BAND}px;background:${STYLE.gapColor}}
+.chip{position:absolute;${opts.chip}:12px;top:8px;display:inline-flex;align-items:center;gap:5px;padding:4px 11px 5px;border-radius:999px;
   background:${STYLE.chipBg};border:1px solid ${STYLE.chipBorder};color:${STYLE.ink};box-shadow:0 1px 3px rgba(0,0,0,.22);
   font:600 13px/16px 'Afacad',system-ui,sans-serif;letter-spacing:.01em;white-space:nowrap}
 .chip b{font-weight:700}
@@ -101,20 +137,23 @@ html,body{margin:0;padding:0;background:${STYLE.gapColor}}
 }
 
 /** Render the visual with Playwright (headless Chromium). Returns the PNG bytes. */
-export async function renderVisual({ beforePng, afterPng, beforeBox, afterBox, previousWeek, week }) {
+export async function renderVisual({ beforePng, afterPng, beforeBox, afterBox, previousWeek, week, chip, band }) {
+  const opts = chipOptions({ chip, band });
+  checkBoxWidth(beforeBox, "before");
+  checkBoxWidth(afterBox, "after");
   const beforeSize = pngSize(beforePng), afterSize = pngSize(afterPng);
   checkBoxInside(beforeBox, beforeSize, "before");
   checkBoxInside(afterBox, afterSize, "after");
   const font = readFileSync(join(REPO_ROOT, "public/fonts/afacad-latin.woff2"));
   const html = visualHtml({
-    fontDataUrl: `data:font/woff2;base64,${font.toString("base64")}`,
+    fontDataUrl: `data:font/woff2;base64,${font.toString("base64")}`, ...opts,
     before: { box: beforeBox, size: beforeSize, dataUrl: `data:image/png;base64,${beforePng.toString("base64")}`, word: "Before", date: chipDate(previousWeek) },
     after: { box: afterBox, size: afterSize, dataUrl: `data:image/png;base64,${afterPng.toString("base64")}`, word: "After", date: chipDate(week) },
   });
   const { chromium } = await import("playwright");
   const browser = await chromium.launch();
   try {
-    const height = beforeBox[3] + afterBox[3] + STYLE.gap;
+    const height = beforeBox[3] + afterBox[3] + STYLE.gap + (opts.band ? 2 * BAND : 0);
     const page = await browser.newPage({ viewport: { width: beforeBox[2], height }, deviceScaleFactor: 1 });
     await page.setContent(html, { waitUntil: "load" });
     await page.evaluate(async () => { await document.fonts.ready; });
@@ -159,7 +198,8 @@ export function privateTermLines(text, termsFile = join(__dirname, "private-term
 const readJson = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null);
 
 /** Step 1 (/analyze-week): a local preview from the work folder's current.png / previous.png. Uploads nothing. */
-export async function preview({ slug, week, before, after, sentence, work = WORK, render = renderVisual, termsFile }) {
+export async function preview({ slug, week, before, after, sentence, chip, band, work = WORK, render = renderVisual, termsFile }) {
+  const opts = chipOptions({ chip, band });
   const dir = join(work, slug, week);
   const analysis = readJson(join(dir, "analysis.json"));
   const input = readJson(join(dir, "input.json"));
@@ -168,14 +208,14 @@ export async function preview({ slug, week, before, after, sentence, work = WORK
   const alt = checkSentence(sentence);
   const hits = privateTermLines(alt, termsFile);
   if (hits.length) throw new Error(`the sentence contains private term(s), private-terms.txt line(s) ${hits.join(", ")}`);
-  const beforeBox = parseBox(before), afterBox = parseBox(after ?? before);
+  const beforeBox = checkBoxWidth(parseBox(before), "before"), afterBox = checkBoxWidth(parseBox(after ?? before), "after");
   const beforePng = await readFile(join(dir, "previous.png"));
   const afterPng = await readFile(join(dir, "current.png"));
-  const png = await render({ beforePng, afterPng, beforeBox, afterBox, previousWeek: analysis.previous_week, week });
+  const png = await render({ beforePng, afterPng, beforeBox, afterBox, previousWeek: analysis.previous_week, week, ...opts });
   const file = join(dir, "visual-preview.png");
   await writeKeepingOld(file, png);
   const suggestion = {
-    slug, week, previous_week: analysis.previous_week, alt, before_box: beforeBox, after_box: afterBox,
+    slug, week, previous_week: analysis.previous_week, alt, before_box: beforeBox, after_box: afterBox, chip: opts.chip, band: opts.band,
     labels: [`Before · ${chipDate(analysis.previous_week)}`, `After · ${chipDate(week)}`],
     preview: file, preview_sha1: sha1(png), before_sha1: sha1(beforePng), after_sha1: sha1(afterPng), created_at: new Date().toISOString(),
   };
@@ -222,6 +262,9 @@ export async function build({ slug, week, approved, work = WORK, site = process.
   const problem = candidateProblem(analysis, readJson(join(dir, "input.json")));
   if (problem) throw new Error(`no visual for ${slug} ${week}: ${problem}`);
   if (s.previous_week !== analysis.previous_week) throw new Error("visual-suggestion.json and analysis.json name different previous weeks");
+  checkBoxWidth(s.before_box, "before");
+  checkBoxWidth(s.after_box, "after");
+  const opts = chipOptions({ chip: s.chip, band: s.band }); // older suggestions have neither: chip left, no band
   const ledger = readJson(ledgerFile);
   const beforePng = await publicDesktop(site.replace(/\/$/, ""), slug, s.previous_week, fetchFn);
   const afterPng = await publicDesktop(site.replace(/\/$/, ""), slug, week, fetchFn);
@@ -229,12 +272,12 @@ export async function build({ slug, week, approved, work = WORK, site = process.
     const why = ledgerProblem(ledger, slug, w, bytes);
     if (why) throw new Error(why);
   }
-  const png = await render({ beforePng, afterPng, beforeBox: s.before_box, afterBox: s.after_box, previousWeek: s.previous_week, week });
+  const png = await render({ beforePng, afterPng, beforeBox: s.before_box, afterBox: s.after_box, previousWeek: s.previous_week, week, ...opts });
   const file = join(dir, "visual.png");
   await writeKeepingOld(file, png);
   const size = pngSize(png);
   const meta = {
-    slug, week, previous_week: s.previous_week, alt: s.alt, before_box: s.before_box, after_box: s.after_box,
+    slug, week, previous_week: s.previous_week, alt: s.alt, before_box: s.before_box, after_box: s.after_box, chip: opts.chip, band: opts.band,
     sha1: sha1(png), width: size.width, height: size.height, before_sha1: sha1(beforePng), after_sha1: sha1(afterPng), built_at: new Date().toISOString(),
   };
   await keepExisting(join(dir, "visual.json"));
@@ -302,11 +345,12 @@ function arg(args, name) {
 async function main() {
   const [cmd, slug, week, ...rest] = process.argv.slice(2);
   if (!["preview", "build"].includes(cmd) || !slug || !WEEK_RE.test(week ?? "")) {
-    console.error("usage:\n  node analysis/visual.mjs preview <slug> <week> --before x,y,w,h [--after x,y,w,h] --sentence \"…\"\n  node analysis/visual.mjs build <slug> <week> --approved");
+    console.error("usage:\n  node analysis/visual.mjs preview <slug> <week> --before x,y,w,h [--after x,y,w,h] [--chip left|right] [--band] --sentence \"…\"\n  node analysis/visual.mjs build <slug> <week> --approved");
     process.exit(1);
   }
   if (cmd === "preview") {
-    const r = await preview({ slug, week, before: arg(rest, "--before"), after: arg(rest, "--after"), sentence: arg(rest, "--sentence") });
+    const r = await preview({ slug, week, before: arg(rest, "--before"), after: arg(rest, "--after"), sentence: arg(rest, "--sentence"),
+      chip: arg(rest, "--chip"), band: rest.includes("--band") });
     console.log(`✓ preview ${r.size.width} x ${r.size.height} → ${r.file}\n  (local only; nothing uploaded. Build it only after the user replies "visual ${slug}".)`);
   } else {
     const r = await build({ slug, week, approved: rest.includes("--approved") });

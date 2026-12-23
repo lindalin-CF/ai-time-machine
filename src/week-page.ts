@@ -61,8 +61,8 @@ const WEEK_PAGE_HEAD = `  <style>
     .wk-portal figure{margin:0}
     .wk-portal img{display:block;width:100%;height:auto;border:1px solid #d8cfc2;border-radius:8px;background:#fff}
     .wk-portal h2{font-size:1.25rem;margin:0 0 4px}
-    .wk-portal .wk-visual{max-width:none;margin:4px 0 10px}
-    @media (min-width:761px){.wk-portal .wk-visual{max-width:50%}}
+    .wk-portal .wk-visual{max-width:min(100%,var(--vw,100%));margin:4px 0 10px}
+    @media (min-width:761px){.wk-portal .wk-visual{max-width:min(50%,var(--vw,100%))}}
     .wk-portal .wk-visual img{background:#f4efe8}
     .wk-portal p{margin:0 0 6px}
     .wk-portal ul{padding-left:1.25em;margin:0 0 8px}

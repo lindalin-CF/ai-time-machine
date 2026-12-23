@@ -131,10 +131,13 @@ If any row has privacy_flag `true`, add a line above the table reminding the use
    check it yourself against current.png and previous.png: keep it only if the change is clearly visible in both crops,
    important, real (status "changed", not confounded, not rotating content, same plan), and the boxes show no excluded
    or account-specific area. For each kept one, run from `scripts/local-capture/`:
-   `node analysis/visual.mjs preview <slug> $ARGUMENTS --before x,y,w,h --after x,y,w,h --sentence "<change sentence>"`
-   (it refuses portals whose analysis has no "changed" entry or whose plan changed). Look at the preview it writes
-   (`analysis/work/<slug>/$ARGUMENTS/visual-preview.png`, gitignored) and adjust the boxes if a chip hides the change
-   or the crop cuts it. List each one as:
+   `node analysis/visual.mjs preview <slug> $ARGUMENTS --before x,y,w,h --after x,y,w,h [--chip right | --band] --sentence "<change sentence>"`
+   (it refuses portals whose analysis has no "changed" entry or whose plan changed, and boxes narrower than 340px, the
+   chatgpt 2026-12-07 template width: visuals render 1:1, so a narrow crop is upscaled and blurry). The chip sits in
+   the top-left corner of each half; add `--chip right` when the top-right corner is the empty one, or `--band` when
+   neither is (a strip above each crop holds the chip). Both are saved in visual-suggestion.json and reused by build.
+   Look at the preview it writes (`analysis/work/<slug>/$ARGUMENTS/visual-preview.png`, gitignored) and adjust the
+   boxes or chip if a chip covers any text, hides the change, or the crop cuts it. List each one as:
    - **<Portal> (`<slug>`)**: the change sentence; before box; after box; preview path.
    If there are none, say "No suggested visuals." Never build or upload a visual in this step.
 

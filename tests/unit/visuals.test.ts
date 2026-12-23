@@ -161,19 +161,19 @@ describe('GET /img/visuals/…', () => {
 });
 
 describe('/weeks/<week>', () => {
-  it('shows the visual after the change list and before the links, half the text column on wider screens, opening the lightbox', async () => {
+  it('shows the visual after the change list and before the links, at most half the text column and never wider than its natural width, opening the lightbox', async () => {
     await upload();
     const html = await weekPage();
     const section = html.match(/<section class="wk-portal" id="claude">[\s\S]*?<\/section>/)![0];
-    const figure = section.match(/<figure class="wk-visual">[\s\S]*?<\/figure>/)![0];
+    const figure = section.match(/<figure class="wk-visual" style="--vw:688px">[\s\S]*?<\/figure>/)![0];
     const order = ['<h2>Claude</h2>', 'Compared with the week of', '<ul>', '</ul>', figure, '<p class="wk-links">'].map((x) => section.indexOf(x));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(figure).toContain(`alt="${ALT}"`);
     expect(figure).toMatch(new RegExp(`data-full="/img/${KEY}\\?v=\\d+"`));
     expect(figure).toContain('data-lb-group="visuals"');
-    expect(html).toContain('.wk-portal .wk-visual{max-width:none');
-    expect(html).toContain('@media (min-width:761px){.wk-portal .wk-visual{max-width:50%}}');
+    expect(html).toContain('.wk-portal .wk-visual{max-width:min(100%,var(--vw,100%))');
+    expect(html).toContain('@media (min-width:761px){.wk-portal .wk-visual{max-width:min(50%,var(--vw,100%))}}');
     expect(html).toContain('import { initLightbox } from "/lightbox.js"');
   });
 
@@ -222,26 +222,27 @@ describe('/portals/<slug>/<week>', () => {
     const html = await portalPage();
     const section = html.match(/<section class="analysis">[\s\S]*?<\/section>/)![0];
     const text = section.indexOf('The message box stands out most.</p>');
-    const fig = section.indexOf('<figure class="visual">');
+    const fig = section.indexOf('<figure class="visual" style="--vw:688px">');
     const method = section.indexOf('<p class="method"><a href="/how-we-analyze">How this analysis is made</a>');
     expect(text).toBeGreaterThan(0);
     expect(fig).toBeGreaterThan(text);
     expect(method).toBeGreaterThan(fig);
     expect(section.slice(fig)).toContain(`alt="${ALT}"`);
-    expect(html).toContain('@media (min-width:761px){.visual{max-width:50%}}');
-    expect(await portalPage('/portals/claude')).not.toContain('<figure class="visual">');
+    expect(html).toContain('.visual{margin:0 0 16px;white-space:normal;max-width:min(100%,var(--vw,100%))}');
+    expect(html).toContain('@media (min-width:761px){.visual{max-width:min(50%,var(--vw,100%))}}');
+    expect(await portalPage('/portals/claude')).not.toContain('<figure class="visual" ');
     expect(await portalPage(`/portals/claude/${NEW}.md`)).toContain('- Before and after (');
   });
 
   it('shows nothing for a held week or an unpublished analysis', async () => {
     await upload();
     setHeld(OLD, 1);
-    expect(await portalPage()).not.toContain('<figure class="visual">');
+    expect(await portalPage()).not.toContain('<figure class="visual" ');
     setHeld(OLD, 0);
     t.db.exec(`UPDATE captures SET analysis_by = 'pending' WHERE id = 'claude-${NEW}'`);
-    expect(await portalPage()).not.toContain('<figure class="visual">');
+    expect(await portalPage()).not.toContain('<figure class="visual" ');
     t.db.exec(`UPDATE captures SET analysis_by = 'guideline-v1.10.1' WHERE id = 'claude-${NEW}'`);
-    expect(await portalPage()).toContain('<figure class="visual">');
+    expect(await portalPage()).toContain('<figure class="visual" ');
   });
 
   it('is unchanged without the visuals table (deployed before the migration)', async () => {
@@ -251,6 +252,6 @@ describe('/portals/<slug>/<week>', () => {
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain('<h2>Design analysis</h2>');
-    expect(html).not.toContain('<figure class="visual">');
+    expect(html).not.toContain('<figure class="visual" ');
   });
 });

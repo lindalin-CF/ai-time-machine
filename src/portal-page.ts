@@ -180,7 +180,8 @@ export function shotLink(o: { slug: string; name: string; week: string; device: 
 export function visualFigure(v: Visual, name: string, className: string): string {
   const url = visualUrl(v);
   const label = `Open the ${name} before and after image, week of ${weekInWords(v.previous_week)} vs week of ${weekInWords(v.week)}, full size`;
-  return `<figure class="${esc(className)}"><a class="shot-link" href="${esc(url)}" aria-label="${esc(label)}" data-full="${esc(url)}" data-lb-group="visuals" data-title="${esc(name)}" data-caption="${esc(`${name} · before and after · week of ${weekInWords(v.week)}`)}" data-file="${esc(`${v.slug}-${v.week}-before-after`)}" data-ga-image="${esc(`${v.slug}-${v.week}-before-after`)}" data-ga-source="before_after" data-ga-portal="${esc(v.slug)}" data-ga-week="${esc(v.week)}" data-ga-device="desktop"><img src="${esc(url)}" alt="${esc(v.alt)}" width="${v.width}" height="${v.height}" loading="lazy" /></a></figure>`;
+  // --vw is the image's natural width: the CSS caps the figure at it, so a small visual is never upscaled.
+  return `<figure class="${esc(className)}" style="--vw:${Math.max(1, Math.round(Number(v.width)) || 1)}px"><a class="shot-link" href="${esc(url)}" aria-label="${esc(label)}" data-full="${esc(url)}" data-lb-group="visuals" data-title="${esc(name)}" data-caption="${esc(`${name} · before and after · week of ${weekInWords(v.week)}`)}" data-file="${esc(`${v.slug}-${v.week}-before-after`)}" data-ga-image="${esc(`${v.slug}-${v.week}-before-after`)}" data-ga-source="before_after" data-ga-portal="${esc(v.slug)}" data-ga-week="${esc(v.week)}" data-ga-device="desktop"><img src="${esc(url)}" alt="${esc(v.alt)}" width="${v.width}" height="${v.height}" loading="lazy" /></a></figure>`;
 }
 
 /** The lightbox's stylesheet and script, for page({ lightbox: true }). */
@@ -260,8 +261,8 @@ ${opts.markdown ? `  <link rel="alternate" type="text/markdown" href="${esc(opts
     .desktop{flex:1 1 560px}.mobile{flex:0 1 240px}
     figcaption{font-size:.85rem;color:#6b6257;margin-top:6px}
     .analysis{white-space:pre-line;margin:32px 0}
-    .visual{margin:0 0 16px;white-space:normal}
-    @media (min-width:761px){.visual{max-width:50%}}
+    .visual{margin:0 0 16px;white-space:normal;max-width:min(100%,var(--vw,100%))}
+    @media (min-width:761px){.visual{max-width:min(50%,var(--vw,100%))}}
     .visual img{display:block;width:100%;height:auto;border:1px solid #d8cfc2;border-radius:8px;background:#f4efe8}
     .timeline{margin:32px 0}
     .timeline ul{padding-left:1.25em;margin:0}

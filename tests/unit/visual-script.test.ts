@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 // @ts-expect-error -- plain .mjs script, no type declarations
-import { preview, build, uploadVisual, candidateProblem, ledgerProblem, visualHtml, chipDate, parseBox } from '../../scripts/local-capture/analysis/visual.mjs';
+import { preview, build, uploadVisual, candidateProblem, ledgerProblem, visualHtml, chipDate, parseBox, checkBoxWidth, renderVisual, MIN_VISUAL_WIDTH, chipOptions, BAND } from '../../scripts/local-capture/analysis/visual.mjs';
 // @ts-expect-error -- plain .mjs script, no type declarations
 import { parsePublishArgs } from '../../scripts/local-capture/analysis/publish.mjs';
 
@@ -87,6 +87,29 @@ describe('helpers', () => {
     expect(html).toMatch(/gap:6px;width:300px;background:#f4efe8/);
     expect(html).not.toMatch(/red|#f00|#e5484d/i);
     expect(() => visualHtml({ before: half('Before', 'Nov 2'), after: { ...half('After', 'Nov 9'), box: [0, 0, 200, 100] } })).toThrow(/same width/);
+    expect(html).toContain('.chip{position:absolute;left:12px;top:8px;');
+    expect(html).not.toContain('class="half band');
+  });
+
+  it('places the chip in the top-right corner, or in a band above each crop', () => {
+    const half = (word: string, date: string) => ({ box: [0, 86, 340, 132], size: { width: 1280, height: 800 }, dataUrl: 'data:x', word, date });
+    const right = visualHtml({ before: half('Before', 'Dec 7'), after: half('After', 'Dec 14'), chip: 'right' });
+    expect(right).toContain('.chip{position:absolute;right:12px;top:8px;');
+    expect(right).not.toContain('left:12px');
+    const band = visualHtml({ before: half('Before', 'Dec 7'), after: half('After', 'Dec 14'), band: true });
+    expect(band).toContain(`.half.band{padding-top:${BAND}px;background:#f4efe8}`);
+    expect(band.match(/<div class="half band (before|after)" style="width:340px"><div class="shot" style="width:340px;height:132px;background-image:url\(data:x\);background-position:-0px -86px;/g)).toHaveLength(2);
+    expect(band).toContain('left:12px');
+    expect(visualHtml({ before: half('Before', 'Dec 7'), after: half('After', 'Dec 14'), band: true, chip: 'right' })).toContain('right:12px');
+  });
+
+  it('validates the chip options, defaulting to chip left without a band', () => {
+    expect(BAND).toBe(36);
+    expect(chipOptions()).toEqual({ chip: 'left', band: false });
+    expect(chipOptions({ chip: 'right' })).toEqual({ chip: 'right', band: false });
+    expect(chipOptions({ chip: 'left', band: true })).toEqual({ chip: 'left', band: true });
+    expect(() => chipOptions({ chip: 'top' })).toThrow(/"left" or "right"/);
+    expect(() => chipOptions({ band: 'yes' })).toThrow(/band must be true or false/);
   });
 });
 
@@ -99,6 +122,34 @@ describe('which changes may get a visual', () => {
     expect(candidateProblem(analysis({ changes_vs_previous: [{ id: 'N1', status: 'possibly_confounded' }] }), {})).toMatch(/changed/);
     expect(candidateProblem(analysis({ changes_vs_previous: [] }), {})).toMatch(/changed/);
     expect(candidateProblem(analysis(), { plan: 'Pro', previous_plan: 'Free' })).toMatch(/plan changed/);
+  });
+});
+
+describe('minimum crop width (visuals render 1:1, so a narrow crop would be upscaled and blurry)', () => {
+  it('is the chatgpt 2026-12-07 template width', () => {
+    expect(MIN_VISUAL_WIDTH).toBe(340);
+    expect(checkBoxWidth([0, 95, 340, 110])).toEqual([0, 95, 340, 110]);
+    expect(checkBoxWidth([432, 304, 704, 194])).toEqual([432, 304, 704, 194]);
+  });
+
+  it('refuses a narrower box with a clear error', () => {
+    expect(() => checkBoxWidth([0, 125, 160, 85], 'before')).toThrow(/before box 0,125,160,85 is 160px wide; a visual needs at least 340px/);
+    expect(() => checkBoxWidth([0, 0, 339, 100])).toThrow(/at least 340px/);
+  });
+
+  it('is enforced by preview, build and renderVisual', async () => {
+    await expect(doPreview({ before: '0,125,160,85' })).rejects.toThrow(/160px wide/);
+    await expect(doPreview({ after: '0,125,160,85' })).rejects.toThrow(/after box .* 160px wide/);
+    expect(renders).toHaveLength(0);
+    expect(existsSync(join(dir, 'visual-preview.png'))).toBe(false);
+
+    await doPreview();
+    const file = join(dir, 'visual-suggestion.json');
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), before_box: [0, 125, 160, 85], after_box: [0, 125, 160, 85] }));
+    await expect(doBuild()).rejects.toThrow(/160px wide/);
+    expect(existsSync(join(dir, 'visual.png'))).toBe(false);
+
+    await expect(renderVisual({ beforePng: BEFORE, afterPng: AFTER, beforeBox: [0, 125, 160, 85], afterBox: [0, 125, 160, 85], previousWeek: OLD, week: NEW })).rejects.toThrow(/160px wide/);
   });
 });
 
@@ -131,6 +182,37 @@ describe('preview (step 1, /analyze-week)', () => {
     writeFileSync(join(dir, 'input.json'), JSON.stringify({ plan: 'Pro', previous_plan: 'Pro' }));
     await expect(doPreview({ sentence: 'The SecretWorkspace item moved.' })).rejects.toThrow(/private term\(s\), private-terms.txt line\(s\) 1$/);
     await expect(doPreview({ sentence: 'short' })).rejects.toThrow(/change sentence/);
+    expect(renders).toHaveLength(0);
+  });
+});
+
+describe('chip placement is saved by preview and reused by build', () => {
+  it('saves chip and band in the suggestion and passes them to the renderer', async () => {
+    await doPreview({ chip: 'right' });
+    expect(JSON.parse(readFileSync(join(dir, 'visual-suggestion.json'), 'utf8'))).toMatchObject({ chip: 'right', band: false });
+    expect(renders[0]).toMatchObject({ chip: 'right', band: false });
+    renders = [];
+    const r = await doBuild();
+    expect(renders[0]).toMatchObject({ chip: 'right', band: false });
+    expect(r.meta).toMatchObject({ chip: 'right', band: false });
+
+    await doPreview({ band: true });
+    expect(JSON.parse(readFileSync(join(dir, 'visual-suggestion.json'), 'utf8'))).toMatchObject({ chip: 'left', band: true });
+  });
+
+  it('builds an older suggestion without the fields as chip left, no band', async () => {
+    await doPreview();
+    const file = join(dir, 'visual-suggestion.json');
+    const { chip, band, ...old } = JSON.parse(readFileSync(file, 'utf8'));
+    expect({ chip, band }).toEqual({ chip: 'left', band: false });
+    writeFileSync(file, JSON.stringify(old));
+    renders = [];
+    await doBuild();
+    expect(renders[0]).toMatchObject({ chip: 'left', band: false });
+  });
+
+  it('refuses a bad chip value before rendering', async () => {
+    await expect(doPreview({ chip: 'middle' })).rejects.toThrow(/"left" or "right"/);
     expect(renders).toHaveLength(0);
   });
 });
