@@ -252,6 +252,9 @@ ${opts.markdown ? `  <link rel="alternate" type="text/markdown" href="${esc(opts
       html.menu-open .topnav{opacity:1;transform:none;visibility:visible;transition:opacity .15s ease-out,transform .15s ease-out,visibility 0s}
       html.js .topnav-link{display:flex;align-items:center;height:48px;margin:0;padding:0 16px;font-size:14px}
     }
+    /* Below 600px the homepage's menu button sits 8px from the screen edge (its side gap, public/styles.css); this one
+       matches it, while the wordmark and the page's text stay 16px in, as on the homepage. */
+    @media (max-width:599px){html.js .topnav-toggle{margin-right:-8px}}
     @media (max-width:640px) and (prefers-reduced-motion:reduce){html.js .topnav{transition:none}}
     @media (max-width:640px) and (prefers-reduced-motion:no-preference){html.js .topnav-toggle:active{transform:scale(.97)}}
     h1{font-size:2rem;margin:24px 0 4px}
