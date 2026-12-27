@@ -1,8 +1,9 @@
 # AI Surface Library
 
-每週自動蒐集各家 AI / LLM portal 首頁截圖的 **UI 靈感庫**，用 KUMO 設計語言呈現，
-整套跑在 **Cloudflare Workers** 上。每個星期一，一台無頭瀏覽器會造訪清單上的每個 AI portal、
-擷取首頁、存檔、抽出品牌色票，再用視覺模型寫一段設計短評。
+每週蒐集各家 AI / LLM portal 首頁截圖的 **UI 靈感庫**，用 KUMO 設計語言呈現，
+整套跑在 **Cloudflare Workers** 上。每週在本機用登入後的瀏覽器擷取每個 AI portal 的首頁
+（`scripts/local-capture/capture.mjs`），上傳後先保留、遮蔽帳號資訊再公開，並附上設計分析。
+沒有排程（cron）會自動擷取。
 
 > 概念沿用自舊 repo `linda-in-design-resume`，但這是一份乾淨重建版：拿掉不相關檔案、
 > 改用 KUMO 視覺、並把後端接上完整的 Cloudflare 產品。
@@ -13,7 +14,7 @@
 
 | 產品 | 在這裡的角色 |
 |---|---|
-| **Workers** | 應用主體：HTTP 路由、每週 cron、Workflow / Queue 進入點（也是最終部署目標） |
+| **Workers** | 應用主體：HTTP 路由、每日 cron（清理舊問題紀錄）、Workflow / Queue 進入點（也是最終部署目標） |
 | **Static Assets** | 提供 KUMO 風格前端 gallery（`public/`） |
 | **Browser Rendering** | 無頭 Chromium，實際去各 portal 擷取首頁截圖 |
 | **R2** | 存截圖 PNG（`shots/<week>/<slug>.png`） |
@@ -22,14 +23,17 @@
 | **Workers AI** | 視覺模型（`@cf/meta/llama-3.2-11b-vision-instruct`）為每張截圖寫設計分析 |
 | **Workflows** | 每週擷取流程的持久化編排：可逐步重試、逐 portal 進行 |
 | **Queues** | 一個 portal 一則訊息，失敗自動重試，另接死信佇列（DLQ） |
-| **Cron Triggers** | 每週一 09:00 UTC 自動觸發擷取 |
+| **Cron Triggers** | 每天 03:30 UTC 刪除超過 360 天的語音導覽問題紀錄（不會觸發擷取） |
 
 ---
 
 ## 運作流程
 
+每週的截圖都在本機擷取：`capture.mjs` → `/redact-week` → 上傳（`POST /api/upload`，先保留）→ `/release-week`。
+雲端擷取只能用下面這條手動、需要 `UPLOAD_TOKEN` 的路徑觸發（沒有 cron 會呼叫它）：
+
 ```
-Cron（每週一 09:00 UTC）
+POST /api/capture/run（手動）
    └─> CAPTURE_WORKFLOW（Workflows）
           ├─ step: 準備當週 + 讀取 portal 清單（D1）
           ├─ step: 每個 portal 送一則訊息到 CAPTURE_QUEUE（Queues）
@@ -98,7 +102,7 @@ npm run dev
 > 這樣 D1 / KV / R2 / 前端都在本機跑，用種子資料就能看到完整畫面。
 
 開啟後首頁會顯示 17 個 portal 的範例卡片（`BY SAMPLE`）。
-真正的截圖會在第一次 cron 或手動觸發後才出現。
+真正的截圖會在本機擷取上傳（或手動觸發雲端擷取）後才出現。
 
 ---
 
@@ -141,7 +145,7 @@ npm run deploy
 ```
 
 Browser Rendering、Workers AI、Workflows、Queues 這些 binding 在部署時會自動掛上，
-不需要額外開資源。部署後每週一 09:00 UTC 就會自動擷取。
+不需要額外開資源。部署後不會自動擷取：每週用本機的 `capture.mjs` 擷取並上傳。
 
 ### 6. Workers AI 一次性授權（重要）
 
