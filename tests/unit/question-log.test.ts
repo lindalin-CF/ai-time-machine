@@ -188,15 +188,12 @@ describe('retention cron', () => {
       .toEqual(['d0', 'd1', 'd359', 'd360']);
   });
 
-  it('runs daily from wrangler.jsonc, alongside the weekly capture', () => {
+  it('runs daily from wrangler.jsonc, the only cron (tests/unit/no-cron-capture.test.ts)', () => {
     expect(QUESTION_LOG_CRON).toBe('30 3 * * *');
     for (const f of ['wrangler.jsonc', 'wrangler.dev.jsonc']) {
-      expect(read(f).replace(/\s+/g, ''), f).toContain('"crons":["09**1","303***"]');
+      expect(read(f).replace(/\s+/g, ''), f).toContain('"crons":["303***"]');
     }
-    const index = read('src/index.ts');
-    const branch = index.indexOf('if (event.cron === QUESTION_LOG_CRON) {\n      ctx.waitUntil(purgeOldQuestions(env));\n      return;\n    }');
-    expect(branch).toBeGreaterThan(-1);
-    expect(branch).toBeLessThan(index.indexOf('env.CAPTURE_WORKFLOW.create'));
+    expect(read('src/index.ts')).toContain('if (event.cron === QUESTION_LOG_CRON) ctx.waitUntil(purgeOldQuestions(env));');
   });
 });
 

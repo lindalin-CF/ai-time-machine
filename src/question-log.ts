@@ -14,7 +14,7 @@ import { analyticsAllowed } from "./consent";
 /** Set by the Worker on the voice WebSocket request it forwards to the Durable Object; "1" = log questions. */
 export const QUESTION_LOG_HEADER = "x-question-log";
 
-/** Daily at 03:30 UTC: delete old questions. Must match the second entry of triggers.crons in wrangler.jsonc. */
+/** Daily at 03:30 UTC: delete old questions. Must match the only entry of triggers.crons in wrangler.jsonc. */
 export const QUESTION_LOG_CRON = "30 3 * * *";
 
 export const QUESTION_LOG_RETENTION_DAYS = 360;
