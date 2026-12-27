@@ -8,7 +8,7 @@ import { listPortals, publishedCaptures } from "./db";
 import { cached } from "./api";
 import { isPublishedAnalysis, SYSTEM_TEST_WEEKS } from "./analysis";
 import { captureMetrics, type CaptureMetrics } from "./capture-metrics";
-import { changeEntries } from "./nav-changes";
+import { changeEntries, lastingChanges } from "./nav-changes";
 import { POPULAR_PAIRINGS } from "./compare";
 import { isPlan, type Plan } from "./plan";
 
@@ -63,7 +63,7 @@ export async function portalFacts(env: Env): Promise<PortalFacts[]> {
   return await cached(env, "cache:facts", 300, async () => {
     const [portals, rows] = await Promise.all([listPortals(env), publishedCaptures(env)]);
     const active = new Map(portals.map((p) => [p.slug, p]));
-    const changes = changeEntries(rows); // newest week first
+    const changes = lastingChanges(changeEntries(rows)); // newest week first; seasonal effects are not lasting changes
     return portals.map((p) => {
       // rows are newest week first per portal: the first one with metrics is the latest published analysis.
       let week: string | null = null, plan: Plan | null = null, m: CaptureMetrics | null = null;

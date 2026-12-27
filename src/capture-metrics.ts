@@ -43,8 +43,14 @@ export interface CaptureMetrics {
   navItems: NavItem[] | null;
   /** false when N1 records the sidebar as collapsed, so sidebar items cannot be compared. */
   navSidebarVisible: boolean | null;
-  /** N1 changes with status "changed", against the week the analysis compared with. */
+  /** N1 changes with status "changed", against the week the analysis compared with. Seasonal entries are left out. */
   navChanges: { previousWeek: string; items: NavChange[] } | null;
+  /**
+   * Seasonal effects recorded as a change against the same week (an N1 entry with status "changed", `seasonal: true`
+   * and a short `seasonal_label`, e.g. "Christmas snow effect (desktop and mobile)"). Shown labelled as seasonal and
+   * possibly temporary, never counted as a lasting menu change. Null without a valid previous_week or array.
+   */
+  seasonalChanges: { previousWeek: string; items: SeasonalChange[] } | null;
   /** Top edge of the message box (L3 location y), CSS px on the 1280 x 800 desktop screen, on the analyses' 10px grid. */
   inputTop: number | null;
   /** Top edge of the greeting (D7 location y), same units; null when no greeting is recorded. */
@@ -57,7 +63,7 @@ export interface CaptureMetrics {
   layoutChanges: { previousWeek: string; sentences: string[]; confounded: boolean } | null;
   /** The account plan the capture was taken with. */
   plan: Plan | null;
-  /** Set when the plan differs from the previous capture's: navChanges then has no items. */
+  /** Set when the plan differs from the previous capture's: navChanges and seasonalChanges then have no items. */
   planChange: PlanChange | null;
 }
 
@@ -84,6 +90,12 @@ export interface NavChange {
   icon?: true;
   /** The model picker appeared ("added") or disappeared ("removed") in `region`; previous/current is "model picker". */
   picker?: true;
+}
+
+/** A seasonal effect: `label` is the analysis's short seasonal_label. */
+export interface SeasonalChange {
+  label: string;
+  region: NavRegion;
 }
 
 type Row = { week?: string | null; slug?: string | null; analysis_by?: string | null; analysis_json?: string | null; plan?: string | null; previous_plan?: string | null };
@@ -161,6 +173,7 @@ const NAV_MAX = 30;
 const isRegion = (v: unknown): v is NavRegion => typeof v === "string" && NAV_REGIONS.includes(v);
 const LABEL_MAX = 60;
 const ICON_LABEL_MAX = 24;
+const SEASONAL_LABEL_MAX = 60;
 const TO_ASCII: Record<string, string> = {
   "\u00b7": "-", "\u2022": "-", "\u2027": "-", "\u2219": "-", "\u2013": "-", "\u2014": "-",
   "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2026": "...", "\u00a0": " ",
@@ -313,7 +326,7 @@ function navChanges(changes: unknown, previousWeek: unknown, week: string): Capt
   if (typeof previousWeek !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(previousWeek) || previousWeek >= week) return null;
   const items: NavChange[] = [];
   for (const c of changes) {
-    if (!isObject(c) || c.id !== "N1" || c.status !== "changed" || !isRegion(c.region)) continue;
+    if (!isObject(c) || c.id !== "N1" || c.status !== "changed" || !isRegion(c.region) || c.seasonal === true) continue;
     const icon = c.icon_only === true;
     const max = icon ? ICON_LABEL_MAX : LABEL_MAX;
     const previous = navName(c.previous, max), current = navName(c.current, max);
@@ -326,6 +339,19 @@ function navChanges(changes: unknown, previousWeek: unknown, week: string): Capt
   }
   const normalized = normalizePickerChanges(items);
   return normalized.length <= NAV_MAX ? { previousWeek, items: normalized } : null;
+}
+
+/** Seasonal N1 entries with status "changed" and a usable seasonal_label (see CaptureMetrics.seasonalChanges). */
+function seasonalChanges(changes: unknown, previousWeek: unknown, week: string): CaptureMetrics["seasonalChanges"] {
+  if (!Array.isArray(changes)) return null;
+  if (typeof previousWeek !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(previousWeek) || previousWeek >= week) return null;
+  const items: SeasonalChange[] = [];
+  for (const c of changes) {
+    if (!isObject(c) || c.id !== "N1" || c.status !== "changed" || c.seasonal !== true || !isRegion(c.region)) continue;
+    const label = navName(c.seasonal_label, SEASONAL_LABEL_MAX);
+    if (label && items.length < NAV_MAX) items.push({ label, region: c.region });
+  }
+  return { previousWeek, items };
 }
 
 /** Whitelisted metrics for a published, ok, non-system-test desktop analysis (fields null when unparseable); otherwise null. */
@@ -347,6 +373,7 @@ export function captureMetrics(row: Row): CaptureMetrics | null {
   const scheme = context.color_scheme;
   const plan = planChange(row.previous_plan, row.plan);
   const nav = navChanges(a.changes_vs_previous, a.previous_week, row.week);
+  const seasonal = seasonalChanges(a.changes_vs_previous, a.previous_week, row.week);
   const layout = layoutChanges(a, row.week);
   const greeting = metric("D7");
   return {
@@ -361,6 +388,7 @@ export function captureMetrics(row: Row): CaptureMetrics | null {
     navItems: navItems(value("N1")),
     navSidebarVisible: navSidebarVisible(metric("N1")),
     navChanges: nav && plan ? { previousWeek: nav.previousWeek, items: [] } : nav,
+    seasonalChanges: seasonal && plan ? { previousWeek: seasonal.previousWeek, items: [] } : seasonal,
     inputTop: a.viewport === "1280x800" ? locationTop(metric("L3")) : null,
     greetingTop: a.viewport === "1280x800" && typeof greeting?.value === "string" && greeting.value.trim() ? locationTop(greeting) : null,
     layoutChanges: layout && plan ? { ...layout, sentences: [] } : layout,

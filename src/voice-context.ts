@@ -6,7 +6,7 @@ import { listPortals, type PublishedCapture } from "./db";
 import { cached } from "./api";
 import { isPublishedAnalysis, FIXED_SUMMARY_OPENING, SYSTEM_TEST_WEEKS } from "./analysis";
 import { captureMetrics, type CaptureMetrics } from "./capture-metrics";
-import { changeEntries, regionName, type ChangeEntry } from "./nav-changes";
+import { changeEntries, lastingChanges, regionName, type ChangeEntry } from "./nav-changes";
 import { weekInWords } from "./format";
 
 /** The context is cut to this many characters (oldest weeks first) so the prompt stays fast. */
@@ -306,7 +306,7 @@ export function buildVoiceContext(
   for (const r of rows) bySlug.set(r.slug, [...(bySlug.get(r.slug) ?? []), r]);
   for (const list of bySlug.values()) list.sort((a, b) => (a.week < b.week ? 1 : -1)); // newest first
   const weeks = [...new Set(rows.map((r) => r.week))].sort().reverse();
-  const changes = changeEntries(published);
+  const changes = lastingChanges(changeEntries(published)); // seasonal effects are not lasting changes
 
   const head = [
     "LIBRARY DATA",

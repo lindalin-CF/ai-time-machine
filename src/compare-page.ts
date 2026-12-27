@@ -26,7 +26,7 @@ export function compareSummary(p: ComparePair): string {
 
 /** A portal's newest week with recorded menu changes, and those changes; null when none are recorded. */
 function latestChanges(entries: ChangeEntry[], slug: string): { week: string; previousWeek: string; sentences: string[] } | null {
-  const mine = entries.filter((e) => e.slug === slug); // newest week first
+  const mine = entries.filter((e) => e.slug === slug && !e.seasonal); // newest week first; seasonal effects are not lasting changes
   if (!mine.length) return null;
   const week = mine[0].week;
   const those = mine.filter((e) => e.week === week);

@@ -60,7 +60,7 @@ const EXPECTED = {
   colorScheme: 'dark', sidebarPct: 23, inputAreaPct: 6.5, inputPosition: 'middle',
   clickableApprox: 18, textSizes: 2, suggestedPrompts: 2, aiNote: true,
   // The v1.4 fixture has no N1 and no changes_vs_previous.
-  navItems: null, navSidebarVisible: null, navChanges: null, plan: null, planChange: null,
+  navItems: null, navSidebarVisible: null, navChanges: null, seasonalChanges: null, plan: null, planChange: null,
   // No viewport and no bounding boxes; no summary_sentences.
   inputTop: null, greetingTop: null, layoutChanges: null,
 };
@@ -142,7 +142,8 @@ describe('captureMetrics', () => {
       ]);
       expect(m.navSidebarVisible).toBe(true);
       expect(m.navChanges).toEqual({ previousWeek: '2026-09-14', items: [{ change: 'renamed', previous: 'Scheduled', current: 'Tasks', region: 'sidebar' }] });
-      expect({ ...m, navItems: null, navSidebarVisible: null, navChanges: null }).toEqual(EXPECTED);
+      expect(m.seasonalChanges).toEqual({ previousWeek: '2026-09-14', items: [] });
+      expect({ ...m, navItems: null, navSidebarVisible: null, navChanges: null, seasonalChanges: null }).toEqual(EXPECTED);
     });
 
     it('drops labels longer than 60 characters or not printable ASCII', () => {
