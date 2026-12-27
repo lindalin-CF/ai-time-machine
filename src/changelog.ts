@@ -27,6 +27,18 @@ export const CHANGELOG: ChangelogEntry[] = [
     closing: "Open Talk to the library and ask a question. The privacy page explains how the limits work.",
   },
   {
+    slug: "seasonal-effects",
+    date: "2026-12-25",
+    title: "Seasonal Effects, Labelled as Such",
+    subtitle: "Holiday effects like a snow effect are listed with the week's changes, marked as seasonal and possibly temporary, and unlabelled icons are described more plainly",
+    bullets: [
+      { lead: "Marked as seasonal", text: "When a product adds a holiday effect, such as Claude's Christmas snow, it appears on Menu changes, the weekly page and the product's page as one line that starts with \"Seasonal, may be temporary\"." },
+      { lead: "Not a lasting change", text: "Seasonal effects are not counted in the number of products with changes, in a product's latest change on Facts, or in comparisons. When the effect goes away, that is the end of the season, not a removed feature." },
+      { lead: "Unlabelled icons", text: "An icon with no name or tooltip is now described as a new unlabelled icon, with its shape in brackets, for example \"A new unlabelled icon (two overlapping shapes) added to the side menu\"." },
+    ],
+    closing: "Open Menu changes and look for the week of December 21.",
+  },
+  {
     slug: "diagonal-header",
     date: "2026-12-23",
     title: "A New Homepage Header, Week by Week",

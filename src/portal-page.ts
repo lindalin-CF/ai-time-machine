@@ -8,7 +8,7 @@ import { desktopSize, mobileSize } from "./api";
 import { MOBILE_CAPTURE_SIZE } from "./image-size";
 import { shotAlt, weekInWords, weekShort } from "./format";
 import { captureMetrics } from "./capture-metrics";
-import { changeEntries, navChangeSentence, navItemName, planChangeEntries, regionName, type ChangeEntry, type PlanChangeEntry } from "./nav-changes";
+import { changeEntries, navChangeSentence, navItemName, planChangeEntries, regionName, seasonalChangeSentence, type ChangeEntry, type PlanChangeEntry } from "./nav-changes";
 import { PLAN_CHANGE_NOTE } from "./plan";
 import { COMPARE_WITH_LINKS, POPULAR_PAIRINGS, comparePath, indexablePairs } from "./compare";
 import { weekDigests, latestIndexableWeek } from "./weeks";
@@ -414,9 +414,10 @@ export async function handlePortalPage(request: Request, env: Env): Promise<Resp
   const byline = `${name}${byCompany(name, portal.company)}${aliases[0] ? `, also called ${aliases[0]}` : ""}.`;
   const summary = weekParam !== null && cap ? summaryDescription(cap, byline) : null;
   // The "How the <Name> UI changed" timeline (hub and weekly pages): recorded menu changes of this portal only.
-  const timeline = timelineWeeks((await changes(env)).filter((e) => e.slug === slug), (await planChanges(env)).filter((e) => e.slug === slug));
+  const mine = (await changes(env)).filter((e) => e.slug === slug);
+  const timeline = timelineWeeks(mine, (await planChanges(env)).filter((e) => e.slug === slug));
   const description = weekParam === null
-    ? hubDescription(name, portal.company, aliases, timeline.some((w) => !w.planChange), cap?.week ?? null)
+    ? hubDescription(name, portal.company, aliases, mine.some((e) => !e.seasonal), cap?.week ?? null) // a seasonal effect alone is not a UI change
     : summary ?? shortText(`${name} UI screenshots by ${portal.company} from the week of ${weekInWords(weekParam)}, on desktop and mobile, with a short design analysis of the interface.${aliases[0] ? ` Also called ${aliases[0]}.` : ""} ${analysis}`, 300);
 
   let shots = "";
@@ -922,6 +923,7 @@ export async function handleChanges(request: Request, env: Env): Promise<Respons
       <h1>Menu changes</h1>
       <p class="meta">Changes to the built-in menu items of AI products, from one weekly capture to the next.</p>
       <p>Each line comes from a published design analysis that compares a product&#39;s desktop screen with the week before. Only menu items that can be seen and clicked are compared, and changes that could come from the account, the plan or the interface language are left out. <a href="/how-we-analyze">How we analyze</a></p>
+      <p>Lines that start with &ldquo;Seasonal, may be temporary&rdquo; are holiday effects, such as a snow effect. They are listed for the record but are not counted as lasting menu changes.</p>
 ${latestDigest ? `      <p>Latest week: <a href="/weeks/${esc(latestDigest)}">AI interface changes, week of ${esc(weekShort(latestDigest))}</a> &middot; <a href="/weeks">All weeks</a></p>\n` : ""}${list}
     </main>`;
   const jsonLd = {
@@ -974,9 +976,11 @@ function portalMarkdown(o: { name: string; slug: string; company: string; canoni
     lines.push(`Compared with the week of ${weekInWords(m.navChanges.previousWeek)}: ${PLAN_CHANGE_NOTE}`);
   } else if (m?.navChanges) {
     const nc = m.navChanges;
+    // Seasonal effects against the same week follow the menu changes, labelled (src/nav-changes.ts).
+    const seasonal = m.seasonalChanges?.previousWeek === nc.previousWeek ? m.seasonalChanges.items.map((c) => `- ${seasonalChangeSentence(c)}`) : [];
     lines.push(nc.items.length
-      ? `Compared with the week of ${weekInWords(nc.previousWeek)}:\n\n${nc.items.map((c) => `- ${navChangeSentence(c)[0].toUpperCase()}${navChangeSentence(c).slice(1)}`).join("\n")}`
-      : `No menu changes compared with the week of ${weekInWords(nc.previousWeek)}.`);
+      ? `Compared with the week of ${weekInWords(nc.previousWeek)}:\n\n${[...nc.items.map((c) => `- ${navChangeSentence(c)[0].toUpperCase()}${navChangeSentence(c).slice(1)}`), ...seasonal].join("\n")}`
+      : `No menu changes compared with the week of ${weekInWords(nc.previousWeek)}.${seasonal.length ? `\n\n${seasonal.join("\n")}` : ""}`);
   } else {
     lines.push("No menu comparison for this week.");
   }

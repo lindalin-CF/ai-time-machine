@@ -15,7 +15,10 @@ export type DigestChange = { phrase: string; sentence: string; weight: number };
  * A portal with recorded changes in the week, against the week its analysis compared with: menu changes (`changes`)
  * and layout changes (`layout`, whole sentences), either of which may be empty.
  */
-export type DigestPortal = { slug: string; name: string; previousWeek: string; changes: DigestChange[]; layout: string[] };
+export type DigestPortal = { slug: string; name: string; previousWeek: string; changes: DigestChange[]; layout: string[]; seasonal?: string[] };
+
+/** A portal's seasonal effects in the week (ChangeEntry.seasonal), as timeline phrases. Not a lasting change. */
+export type DigestSeasonal = { slug: string; name: string; phrases: string[] };
 
 export type WeekDigest = {
   week: string;
@@ -23,8 +26,13 @@ export type WeekDigest = {
   captured: { slug: string; name: string }[];
   /** How many of those captures have a published analysis. */
   published: number;
-  /** Portals with recorded menu or layout changes, portal order. */
+  /** Portals with recorded menu or layout changes, portal order. Seasonal effects alone don't put a portal here. */
   changed: DigestPortal[];
+  /**
+   * Portals with seasonal effects this week, portal order. A changed portal also lists its own in `changed[].seasonal`;
+   * the page shows the others on their own. Digests cached before seasonal effects were added have none.
+   */
+  seasonal?: DigestSeasonal[];
   /** Portals whose account plan changed this week (src/plan.ts), portal order: their differences are not product changes. */
   planChanged: { slug: string; name: string }[];
   /** False for the system-test weeks and weeks without a published analysis: noindex, and left out of the sitemap, llms.txt and /weeks. */
@@ -49,8 +57,15 @@ export async function weekDigests(env: Env): Promise<WeekDigest[]> {
       const mine = caps.filter((c) => c.week === week && names.has(c.slug)).sort(byOrder);
       const pub = published.filter((r) => r.week === week && isPublishedAnalysis(r));
       const changed: DigestPortal[] = [];
+      const seasonal: DigestSeasonal[] = [];
       for (const e of entries) {
         if (e.week !== week || !names.has(e.slug)) continue;
+        if (e.seasonal) {
+          let s = seasonal.find((x) => x.slug === e.slug);
+          if (!s) seasonal.push((s = { slug: e.slug, name: e.name, phrases: [] }));
+          s.phrases.push(e.phrase);
+          continue;
+        }
         let p = changed.find((x) => x.slug === e.slug);
         if (!p) changed.push((p = { slug: e.slug, name: e.name, previousWeek: e.previousWeek, changes: [], layout: [] }));
         p.changes.push({ phrase: e.phrase, sentence: e.sentence, weight: e.weight ?? 0 });
@@ -64,6 +79,11 @@ export async function weekDigests(env: Env): Promise<WeekDigest[]> {
         if (p.previousWeek === lc.previousWeek) p.layout.push(...lc.sentences);
       }
       changed.sort(byOrder);
+      seasonal.sort(byOrder);
+      for (const s of seasonal) {
+        const p = changed.find((x) => x.slug === s.slug);
+        if (p) p.seasonal = s.phrases;
+      }
       const planChanged = plans.filter((e) => e.week === week && names.has(e.slug)).map((e) => ({ slug: e.slug, name: names.get(e.slug)! })).sort(byOrder);
       const times = [...mine.map((c) => c.captured_at), ...pub.map((r) => r.analysis_published_at)].map((t) => Date.parse(t ?? "")).filter((n) => !Number.isNaN(n));
       const images = changed
@@ -75,6 +95,7 @@ export async function weekDigests(env: Env): Promise<WeekDigest[]> {
         captured: mine.map((c) => ({ slug: c.slug, name: names.get(c.slug)! })),
         published: pub.length,
         changed,
+        seasonal,
         planChanged,
         indexable: !SYSTEM_TEST_WEEKS.includes(week) && pub.length > 0,
         ...(times.length ? { lastmod: new Date(Math.max(...times)).toISOString().replace(/\.\d{3}Z$/, "Z") } : {}),

@@ -37,15 +37,19 @@ function navChangeText(c) {
   const r = regionName(c.region);
   if (c.picker) return c.change === "added" ? `A model picker now appears in ${r}.` : `The model picker no longer appears in ${r}.`;
   if (c.change === "icon_changed") return `The icon of a button in ${r} changed (${c.previous} \u2192 ${c.current}).`;
+  // An item without text has no recorded name: its icon_label only describes the icon's shape.
   if (c.icon) {
     return c.change === "added"
-      ? `An icon button (${c.current}) now appears in ${r}.`
-      : `An icon button (${c.previous}) no longer appears in ${r}.`;
+      ? `A new unlabelled icon (${c.current}) was added to ${r}.`
+      : `An unlabelled icon (${c.previous}) no longer appears in ${r}.`;
   }
   if (c.change === "renamed") return `The ${c.previous} item in ${r} is now labeled ${c.current}.`;
   if (c.change === "added") return `A new ${c.current} item appears in ${r}.`;
   return `The ${c.previous} item no longer appears in ${r}.`;
 }
+
+/** A seasonal effect (metrics.seasonalChanges), as src/nav-changes.ts words it: never counted as a menu change. */
+const seasonalText = (c) => `Seasonal, may be temporary: ${c.label}.`;
 
 /** An item without text is shown by its icon label: "an icon button (clock icon)"; the model picker as "a model picker". */
 const navName = (it) => (it.picker ? `a ${it.label}` : it.icon ? `an icon button (${it.label})` : it.label);
@@ -97,12 +101,14 @@ function navFindings(a, b, A, B, ma, mb, changeLines, brief = false) {
   if (samePortal && a.week && b.week && a.week !== b.week) {
     const [newer, olderWeek] = a.week > b.week ? [ma, b.week] : [mb, a.week];
     const nc = newer.navChanges;
+    const sc = newer.seasonalChanges;
+    const seasonal = sc && sc.previousWeek === olderWeek && Array.isArray(sc.items) ? sc.items.map(seasonalText) : [];
     if (nc && nc.previousWeek === olderWeek && Array.isArray(nc.items) && nc.items.length) {
       const shown = changeLines - 1;
       const diff = nc.items.length > changeLines
         ? [...nc.items.slice(0, shown).map(navChangeText), `and ${nc.items.length - shown} more menu changes.`]
         : nc.items.map(navChangeText);
-      return { diff, same: [], missing: [] };
+      return { diff: [...diff, ...seasonal], same: [], missing: [] };
     }
   }
   const missing = [[A, ma], [B, mb]].filter(([, m]) => !Array.isArray(m.navItems)).map(([label]) => label);

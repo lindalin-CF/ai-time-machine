@@ -59,6 +59,9 @@ describe('compareFindings (Canvas box) is unchanged by the refactor', () => {
     .replace(/\((sidebar|top bar|input area)\)/g, (_, r) => `(in ${REGION[r]})`)
     .replace(/The (sidebar|top bar|input area) item (.+?) is now labeled/, (_, r, x) => `The ${x} item in ${REGION[r]} is now labeled`)
     .replace(/(appears|appear) in the (sidebar|top bar|input area)/, (_, v, r) => `${v} in ${REGION[r]}`)
+    // Recorded before items without text were worded as unlabelled icons.
+    .replace(/^An icon button \((.+?)\) now appears in (.+)\.$/, 'A new unlabelled icon ($1) was added to $2.')
+    .replace(/^An icon button \((.+?)\) no longer appears in (.+)\.$/, 'An unlabelled icon ($1) no longer appears in $2.')
     .replace(/of an? (sidebar|top bar|input area) button/, (_, r) => `of a button in ${REGION[r]}`)
     .replace('outside the sidebar', 'outside the side menu');
   it(`gives the recorded output for all ${SNAP.cases.length} real card pairs, without the color scheme`, () => {

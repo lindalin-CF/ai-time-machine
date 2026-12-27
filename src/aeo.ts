@@ -7,7 +7,7 @@ import { cached } from "./api";
 import { SYSTEM_TEST_WEEKS } from "./analysis";
 import { captureMetrics } from "./capture-metrics";
 import { PLAN_CHANGE_NOTE } from "./plan";
-import { navChangeSentence, navItemName, regionName } from "./nav-changes";
+import { navChangeSentence, navItemName, regionName, seasonalChangeSentence } from "./nav-changes";
 import { weekInWords } from "./format";
 import { ORIGIN, FEED_URL } from "./portal-page";
 import { comparePath, indexablePairs } from "./compare";
@@ -92,6 +92,10 @@ export async function handleLlmsFullTxt(request: Request, env: Env): Promise<Res
           ? `Menu changes since the week of ${weekInWords(m.navChanges.previousWeek)}: ${m.navChanges.items.map(navChangeSentence).join(" ")}`
           : `No menu changes since the week of ${weekInWords(m.navChanges.previousWeek)}.`
         : "";
+      // Seasonal effects against the same week, labelled and after the menu changes (src/nav-changes.ts).
+      const seasonal = changes && !m?.planChange && m?.seasonalChanges?.previousWeek === m?.navChanges?.previousWeek
+        ? (m?.seasonalChanges?.items ?? []).map(seasonalChangeSentence).join(" ")
+        : "";
       return [
         `## ${p.name} (${p.company}): week of ${weekInWords(r.week)}`,
         "",
@@ -99,7 +103,7 @@ export async function handleLlmsFullTxt(request: Request, env: Env): Promise<Res
         "",
         r.analysis.trim(),
         ...(menu ? ["", menu] : []),
-        ...(changes ? ["", changes] : []),
+        ...(changes ? ["", seasonal ? `${changes} ${seasonal}` : changes] : []),
         "",
       ].join("\n");
     });
