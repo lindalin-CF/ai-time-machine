@@ -20,6 +20,12 @@
   // (QUESTION_LOG_CRON in src/question-log.ts). No cron captures: every week is captured locally. ----
   "triggers": { "crons": ["30 3 * * *"] },
 
+  // ---- Rate Limiting: the voice guide's per-visitor limits (src/voice-limits.ts). Cloudflare keeps the counters. ----
+  "ratelimits": [
+    { "name": "VOICE_QUESTIONS", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "VOICE_CONNECTIONS", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+  ],
+
   // ---- D1: capture + portal + week metadata ----
   "d1_databases": [
     {

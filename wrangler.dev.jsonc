@@ -39,6 +39,10 @@
   "observability": {
     "enabled": true
   },
+  "ratelimits": [
+    { "name": "VOICE_QUESTIONS", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "VOICE_CONNECTIONS", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+  ],
   "triggers": {
     "crons": [
       "30 3 * * *"

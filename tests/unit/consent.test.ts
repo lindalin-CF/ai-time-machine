@@ -166,7 +166,7 @@ describe('/privacy', () => {
   it('covers every required topic', () => {
     const s = text();
     for (const phrase of [
-      'Last updated: September 27, 2026',
+      'Last updated: December 27, 2026',
       'independent personal project',
       'no accounts', 'no ads', 'never sold',
       'Google Analytics', 'Microsoft Clarity', '_ga', '_clck',

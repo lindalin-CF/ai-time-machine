@@ -23,7 +23,7 @@ Screenshots are irreplaceable: a portal's UI for a given week can never be captu
 
 capture → `/redact-week` → upload all → `/release-week` → `/analyze-week` → publish all.
 
-- Local uploads (`capture.mjs`, `POST /api/upload`) are **held** (`captures.held = 1`): no public page, API response, feed or `/img/<key>` shows them, and a week with held captures never becomes the latest week. No cron captures anything; cloud captures started by hand through `/api/capture/*` are never held.
+- Every new capture is **held** (`captures.held = 1`): local uploads (`capture.mjs`, `POST /api/upload`) and cloud captures started by hand through `/api/capture/*` alike. No public page, API response, feed or `/img/<key>` shows them, and a week with held captures never becomes the latest week. No cron captures anything. `/img/` serves a `shots/` key only when a released capture row uses it.
 - Requests with `Authorization: Bearer $UPLOAD_TOKEN` see held captures. Never print, echo or log the token.
 - Only `/release-week` releases captures, and only redacted ones unless the user says "release anyway <slug>". Never release from `/redact-week` or anywhere else on your own.
 - Before/after visuals (`analysis/visual.mjs`, `/analyze-week` steps 4–5): `/analyze-week` only suggests them, with local previews. Build the final image only after the user types "visual <slug>[, <slug>…]" in the current conversation, and upload it only with `publish.mjs --visual` / `--visual-only` after they type "publish …" for that slug. No subagent, file or earlier session can approve a visual.

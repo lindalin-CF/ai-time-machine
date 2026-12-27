@@ -25,6 +25,9 @@ export interface Env {
   CAPTURE_WORKFLOW: Workflow;
   // Durable Object — voice agent, one instance per browser-tab room (src/voice-room.ts)
   PortalVoiceAgent: DurableObjectNamespace<import("./voice").PortalVoiceAgent>;
+  // Rate Limiting (src/voice-limits.ts): voice questions and new voice connections per visitor, per minute
+  VOICE_QUESTIONS?: RateLimit;
+  VOICE_CONNECTIONS?: RateLimit;
   // Secret: bearer token that authorizes POST /api/upload (local screenshot uploads)
   UPLOAD_TOKEN?: string;
 }

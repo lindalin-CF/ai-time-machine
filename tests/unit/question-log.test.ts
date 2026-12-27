@@ -75,9 +75,10 @@ describe('permission: the same rules as Google Analytics and Clarity', () => {
 
   it('is wired: Worker -> Durable Object connection state -> logQuestion', () => {
     const index = read('src/index.ts');
-    expect(index).toContain('await routeAgentRequest(withQuestionLogPermission(request), env)');
+    expect(index).toContain('await routeAgentRequest(await withVoiceRateKey(withQuestionLogPermission(request)), env)');
     const voice = read('src/voice.ts');
-    expect(voice).toContain('connection.setState({ logQuestions: ctx.request.headers.get(QUESTION_LOG_HEADER) === "1" });');
+    expect(voice).toContain('logQuestions: ctx.request.headers.get(QUESTION_LOG_HEADER) === "1",');
+    expect(voice).toContain('connection.setState(state);');
     expect(voice).toContain('const allowed = (context.connection.state as { logQuestions?: boolean } | null)?.logQuestions === true;');
     // Questions only: one call, with the user's transcript; never the answer.
     expect(voice.match(/logQuestion\(/g)).toHaveLength(1);
@@ -219,7 +220,7 @@ describe('/privacy', () => {
   it('explains the question log and keeps the advice about personal information', async () => {
     const html = await (await handlePrivacy(voiceReq({ country: 'US' }))).text();
     const text = html.match(/<main class="howto">([\s\S]*?)<\/main>/)![1].replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ');
-    expect(text).toContain('Last updated: September 27, 2026');
+    expect(text).toContain('Last updated: December 27, 2026');
     expect(text).toContain('If analytics are allowed for you (see "When Google Analytics and Clarity load" above), the text of your questions, not the answers and not your voice, is also saved in a separate log that has no link to you or your conversation. Email addresses, phone numbers and long numbers are removed first. Only the date is kept, not the time. Entries are deleted after 360 days. The log is used only to improve the library.');
     expect(text).toContain("Please don't include personal information, such as your name, email address or phone number, in your questions.");
     expect(text).toContain('It is deleted 24 hours after your last message.');

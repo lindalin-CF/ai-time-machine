@@ -67,7 +67,7 @@ describe('sitemap <lastmod>', () => {
   it('/how-we-analyze and /privacy use their last-updated dates', () => {
     expect(lastmod(`${ORIGIN}/how-we-analyze`)).toBe(HOW_WE_ANALYZE_UPDATED);
     expect(lastmod(`${ORIGIN}/privacy`)).toBe(PRIVACY_UPDATED_DATE);
-    expect(PRIVACY_UPDATED).toBe('September 27, 2026'); // the date shown on /privacy
+    expect(PRIVACY_UPDATED).toBe('December 27, 2026'); // the date shown on /privacy
   });
 });
 

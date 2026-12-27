@@ -68,14 +68,15 @@ export async function storeCapture(
       : `shots/${week}/${portal.slug}.mobile.png`;
     await upsertWeek(env, week, weekLabelLocal(week));
     await putKeepingOld(env, mobileKey, png);
-    await upsertMobileCapture(env, week, portal, mobileKey, plan, source === "local");
+    // Every new screenshot is held until /release-week, cloud or local (only redacted captures are released).
+    await upsertMobileCapture(env, week, portal, mobileKey, plan, true);
     await refreshWeekCount(env, week);
     await invalidate(env, week);
     return;
   }
 
   // Local (signed-in) uploads use a distinct key so cloud runs can recognise + preserve them.
-  // They are held (never public) until the week is released after redaction; cloud captures are logged out and public.
+  // Every capture, cloud or local, is held (never public) until the week is released after redaction.
   const r2Key = source === "local"
     ? `shots/${week}/${portal.slug}.local.png`
     : `shots/${week}/${portal.slug}.png`;
@@ -92,7 +93,7 @@ export async function storeCapture(
     width: size.width,
     height: size.height,
     plan,
-    held: source === "local" ? 1 : 0,
+    held: 1,
     palette: JSON.stringify(paletteFromBrand(portal.brand)),
     analysis: "",
     analysis_by: "pending",
@@ -167,98 +168,15 @@ async function screenshot(env: Env, portal: PortalRow): Promise<Uint8Array> {
     await page.setViewport(VIEWPORT);
     await page.setUserAgent(USER_AGENT);
 
-    // If a COOKIES_<SLUG> secret is set, inject the logged-in session BEFORE navigating.
-    const cookies = loadCookies(env, portal.slug);
-    const authed = cookies.length > 0;
-    if (authed) {
-      try {
-        await page.setCookie(...(cookies as Parameters<typeof page.setCookie>));
-        console.log(`injected ${cookies.length} cookie(s) for ${portal.slug}`);
-      } catch (err) {
-        console.error(`setCookie failed for ${portal.slug}:`, err);
-      }
-    }
-
-    // Authenticated pages redirect/hydrate more, so be a little more patient.
-    const timeout = authed ? 45000 : 30000;
-    const settle = authed ? Math.max(portal.wait_for ?? 4000, 6000) : (portal.wait_for ?? 4000);
-    await page.goto(portal.url, { waitUntil: "networkidle2", timeout });
+    // Cloud captures are always logged out: no cookies or other session data are injected.
+    const settle = portal.wait_for ?? 4000;
+    await page.goto(portal.url, { waitUntil: "networkidle2", timeout: 30000 });
     await new Promise((r) => setTimeout(r, settle));
     const buf = (await page.screenshot({ type: "png", fullPage: false })) as Uint8Array;
     return buf;
   } finally {
     await browser.close();
   }
-}
-
-/** Secret name for a portal's cookies, e.g. "chatgpt" -> "COOKIES_CHATGPT", "meta-ai" -> "COOKIES_META_AI". */
-export function cookieSecretName(slug: string): string {
-  return "COOKIES_" + slug.toUpperCase().replace(/[^A-Z0-9]/g, "_");
-}
-
-/** True if a cookies secret is configured for this portal (used by /api/auth/status). */
-export function hasCookieSecret(env: Env, slug: string): boolean {
-  const v = (env as unknown as Record<string, unknown>)[cookieSecretName(slug)];
-  return typeof v === "string" && v.trim().length > 0;
-}
-
-interface NormalizedCookie {
-  name: string;
-  value: string;
-  domain?: string;
-  path?: string;
-  expires?: number;
-  httpOnly?: boolean;
-  secure?: boolean;
-  sameSite?: "Strict" | "Lax" | "None";
-}
-
-/** Read + normalize the COOKIES_<SLUG> secret (Cookie-Editor / EditThisCookie JSON) into Puppeteer cookies. */
-function loadCookies(env: Env, slug: string): NormalizedCookie[] {
-  const raw = (env as unknown as Record<string, unknown>)[cookieSecretName(slug)];
-  if (typeof raw !== "string" || !raw.trim()) return [];
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch (err) {
-    console.error(`COOKIES secret for ${slug} is not valid JSON:`, err);
-    return [];
-  }
-  const arr = Array.isArray(parsed) ? parsed : (parsed as { cookies?: unknown[] })?.cookies;
-  if (!Array.isArray(arr)) return [];
-
-  const out: NormalizedCookie[] = [];
-  for (const item of arr) {
-    const c = item as Record<string, unknown>;
-    if (!c || typeof c.name !== "string" || typeof c.value !== "string") continue;
-    const cookie: NormalizedCookie = { name: c.name, value: c.value };
-
-    if (typeof c.domain === "string") {
-      // hostOnly cookies must not carry a leading dot.
-      cookie.domain = c.hostOnly === true ? c.domain.replace(/^./, "") : c.domain;
-    }
-    if (typeof c.path === "string") cookie.path = c.path;
-    if (typeof c.httpOnly === "boolean") cookie.httpOnly = c.httpOnly;
-    if (typeof c.secure === "boolean") cookie.secure = c.secure;
-
-    // expirationDate (float seconds) -> expires; omit for session cookies.
-    if (c.session !== true && typeof c.expirationDate === "number") {
-      cookie.expires = Math.floor(c.expirationDate);
-    } else if (typeof c.expires === "number") {
-      cookie.expires = Math.floor(c.expires);
-    }
-
-    // sameSite normalization.
-    const ss = typeof c.sameSite === "string" ? c.sameSite.toLowerCase() : "";
-    if (ss === "strict") cookie.sameSite = "Strict";
-    else if (ss === "lax") cookie.sameSite = "Lax";
-    else if (ss === "none" || ss === "no_restriction") cookie.sameSite = "None";
-    // "unspecified"/missing -> leave undefined
-    if (cookie.sameSite === "None") cookie.secure = true; // None requires Secure
-
-    out.push(cookie);
-  }
-  return out;
 }
 
 /** Bust the KV API caches a capture change affects. Keys carry the same prefix `cached()` in api.ts adds. */

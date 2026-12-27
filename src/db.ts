@@ -106,6 +106,31 @@ export async function isHeldImage(env: Env, key: string): Promise<boolean> {
 }
 
 /**
+ * Who may see a shots/ key through GET /img/: "public" when a capture row that is not held uses it as its desktop or
+ * mobile screenshot, "held" when only held rows use it (served with the upload token only), "none" when no capture row
+ * uses it at all (never served, not even with the token). The R2 object itself is never touched.
+ */
+export async function shotVisibility(env: Env, key: string): Promise<"public" | "held" | "none"> {
+  const heldCol = await hasHeldColumn(env);
+  const row = await env.DB.prepare(
+    `SELECT MIN(${heldCol ? "COALESCE(held, 0)" : "0"}) AS held FROM captures WHERE r2_key = ? OR r2_key_mobile = ?`
+  ).bind(key, key).first<{ held: number | null }>();
+  if (!row || row.held === null || row.held === undefined) return "none";
+  return Number(row.held) === 0 ? "public" : "held";
+}
+
+/**
+ * Whether a manual/ key is still one of a manual snapshot's images. Images removed in /api/manual/edit stay in R2
+ * (CLAUDE.md "Screenshot safety") but stop being served, because no row lists them any more.
+ */
+export async function isListedManualImage(env: Env, key: string): Promise<boolean> {
+  const row = await env.DB.prepare(
+    `SELECT 1 AS n FROM manual_shots WHERE r2_key = ? OR instr(COALESCE(images, ''), ?) > 0 LIMIT 1`
+  ).bind(key, JSON.stringify(key)).first<{ n: number }>();
+  return !!row;
+}
+
+/**
  * Release a week's held captures (all, or one portal's): POST /api/weeks/<week>/release. Returns the slugs released
  * and the ones still held in the week. Without the held column there is nothing to release.
  */

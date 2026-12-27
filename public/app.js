@@ -884,6 +884,14 @@ function initManualSnapshots() {
   let currentShots = [];
   let uploadOpen = false;
   let editingId = null;
+  // The upload token lives only in this variable for the page's lifetime: never in sessionStorage or
+  // localStorage, and never in a value="" attribute of the HTML (fillTokenInputs sets the DOM property).
+  let uploadToken = "";
+  // Earlier versions kept it in sessionStorage: clear any copy left in an open tab.
+  try { sessionStorage.removeItem("manualUploadToken"); } catch { /* storage blocked */ }
+  function fillTokenInputs() {
+    grid.querySelectorAll('input[name="token"]').forEach((input) => { input.value = uploadToken; });
+  }
 
   const close = () => {
     modal.hidden = true;
@@ -910,6 +918,7 @@ function initManualSnapshots() {
       cells.push(filledCell(s));
     }
     grid.innerHTML = cells.join("");
+    fillTokenInputs();
     wireAddCell();
     wireUploadForm();
     wireEditCells();
@@ -983,7 +992,6 @@ function initManualSnapshots() {
 
   function filledCell(s) {
     if (editingId === s.id) {
-      const savedToken = sessionStorage.getItem("manualUploadToken") || "";
       const keys = s.imageKeys && s.imageKeys.length ? s.imageKeys : [];
       const imgsE = (s.images && s.images.length ? s.images : [s.image]).filter(Boolean);
       const thumbs = imgsE.map((src, i) => `
@@ -1002,7 +1010,7 @@ function initManualSnapshots() {
               <small>Max 5 total</small>
             </label>
             <textarea name="description" rows="3" maxlength="220" placeholder="Description">${esc(s.description || "")}</textarea>
-            <input name="token" type="password" autocomplete="off" value="${esc(savedToken)}" placeholder="Upload token" required />
+            <input name="token" type="password" autocomplete="off" placeholder="Upload token" required />
             <div class="manual-edit-actions">
               <button type="button" class="manual-edit-cancel">Cancel</button>
               <button type="submit" class="manual-edit-save">Save</button>
@@ -1054,7 +1062,6 @@ function initManualSnapshots() {
   }
 
   function uploadCell(error = "") {
-    const savedToken = sessionStorage.getItem("manualUploadToken") || "";
     return `
       <form class="manual-cell upload" id="manualUploadForm">
         <label class="manual-file">
@@ -1074,7 +1081,7 @@ function initManualSnapshots() {
             </select>
           </label>
           <label>Token
-            <input name="token" type="password" autocomplete="off" value="${esc(savedToken)}" placeholder="Upload token" required />
+            <input name="token" type="password" autocomplete="off" placeholder="Upload token" required />
           </label>
         </div>
         <label>Description
@@ -1138,8 +1145,9 @@ function initManualSnapshots() {
       }
       const fd = new FormData(form);
       const token = String(fd.get("token") || "").trim();
+      fd.delete("token"); // sent only in the Authorization header, never in the form body
       fd.set("slug", current.slug);
-      sessionStorage.setItem("manualUploadToken", token);
+      uploadToken = token;
       msg.classList.remove("show");
       msg.textContent = "";
       if (prog) prog.hidden = false;
@@ -1205,7 +1213,7 @@ function initManualSnapshots() {
         msg.classList.add("show");
         return;
       }
-      sessionStorage.setItem("manualUploadToken", token);
+      uploadToken = token;
       msg.textContent = "Saving…";
       msg.classList.add("show");
       const fd = new FormData();
