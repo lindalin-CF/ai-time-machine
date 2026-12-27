@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFailed } from 'vitest';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { chromium, type Browser, type Page } from 'playwright';
 import { parseImageSize, imageSizeOf, IMAGE_SIZE_HEAD, SAMPLE_SIZES, DEFAULT_SAMPLE_SIZE, MOBILE_CAPTURE_SIZE } from '../../src/image-size';
 import { weekInWords, shotAlt } from '../../src/format';
@@ -264,9 +264,22 @@ describe('homepage images in the browser', () => {
       } catch { return route.fulfill({ status: 404, body: '' }); }
     });
     await context.routeWebSocket(/\/agents\//, (ws) => ws.close());
+    // A Playwright trace of every step, saved only when the test fails (a timeout included), to test-results/traces/
+    // (gitignored). Open it with `npx playwright show-trace <file>` to see which step it was waiting on.
+    await context.tracing.start({ screenshots: true, snapshots: true });
+    onTestFailed(async ({ task }) => {
+      const dir = new URL('../../test-results/traces/', import.meta.url);
+      mkdirSync(dir, { recursive: true });
+      const name = `image-seo-${task.name.replace(/[^a-z0-9]+/gi, '-').slice(0, 60)}-${Date.now()}.zip`;
+      await context.tracing.stop({ path: new URL(name, dir).pathname }).catch((err) => console.error('trace not saved:', err));
+      console.error(`Playwright trace saved: test-results/traces/${name}`);
+    });
     const page = await context.newPage();
     await page.goto('https://site.test/');
-    await page.waitForSelector('.card .cover-ui img');
+    // 'attached', not the default 'visible': this context answers every /img/ with a 404, so a card's screenshot fails to
+    // load and app.js hides it (.cover.no-shot .cover-ui img {visibility: hidden}). When the 404 landed before the wait
+    // first looked, a visible-wait never finished (the intermittent 20s timeout). The tests only read attributes.
+    await page.waitForSelector('.card .cover-ui img', { state: 'attached' });
     return page;
   }
   const imgs = (p: Page, sel: string) => p.locator(sel).evaluateAll((els) => els.map((e) => ({
