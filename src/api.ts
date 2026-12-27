@@ -1,7 +1,7 @@
 import { zipSync } from "fflate";
 import type { Env, CaptureRow } from "./types";
-import { listPortals, listWeeks, latestWeek, capturesForWeek, getPortal, updateCaptureAnalysis, notHeld, weekReleased, isHeldImage, releaseWeek, hasHeldColumn, CACHE_VERSION } from "./db";
-import { hasCookieSecret, storeCapture, invalidate, ARCHIVE_PREFIX } from "./capture";
+import { listPortals, listWeeks, latestWeek, capturesForWeek, getPortal, updateCaptureAnalysis, notHeld, weekReleased, shotVisibility, isListedManualImage, releaseWeek, hasHeldColumn, CACHE_VERSION } from "./db";
+import { storeCapture, invalidate, ARCHIVE_PREFIX } from "./capture";
 import { validateAnalysis } from "./analysis";
 import { captureMetrics } from "./capture-metrics";
 import { PLANS, isPlan } from "./plan";
@@ -14,24 +14,43 @@ function json(data: unknown, status = 200, extra: Record<string, string> = {}) {
   return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...extra } });
 }
 
-function requireUploadToken(request: Request, env: Env): Response | null {
-  const auth = request.headers.get("authorization") ?? "";
-  const token = auth.replace(/^Bearer\s+/i, "").trim();
+/**
+ * Constant-time string comparison: the time taken depends only on the lengths, never on where the strings first
+ * differ. Both sides are hashed first (SHA-256), so even the length check compares fixed-size digests.
+ */
+export async function timingSafeEqual(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder();
+  const [da, db] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(a)),
+    crypto.subtle.digest("SHA-256", enc.encode(b)),
+  ]);
+  const x = new Uint8Array(da);
+  const y = new Uint8Array(db);
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+
+async function requireUploadToken(request: Request, env: Env): Promise<Response | null> {
   const expected = (env as unknown as Record<string, unknown>).UPLOAD_TOKEN;
-  if (typeof expected !== "string" || !expected) return json({ error: "server missing UPLOAD_TOKEN secret" }, 500);
-  if (token !== expected) return json({ error: "unauthorized" }, 401);
+  if (typeof expected !== "string" || !expected) {
+    console.error("[api] UPLOAD_TOKEN secret is not set");
+    return json({ error: "server error" }, 500);
+  }
+  if (!(await hasUploadToken(request, env))) return json({ error: "unauthorized" }, 401);
   return null;
 }
 
 /**
- * Whether the request carries the valid UPLOAD_TOKEN. Public endpoints use it to show held captures to the local
- * scripts for review; a missing or wrong token just gets the public view.
+ * Whether the request carries the valid UPLOAD_TOKEN (compared in constant time). Public endpoints use it to show
+ * held captures to the local scripts for review; a missing or wrong token just gets the public view.
  */
-export function hasUploadToken(request: Request, env: Env): boolean {
+export async function hasUploadToken(request: Request, env: Env): Promise<boolean> {
   const expected = (env as unknown as Record<string, unknown>).UPLOAD_TOKEN;
   if (typeof expected !== "string" || !expected) return false;
   const token = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
-  return token === expected;
+  if (!token) return false;
+  return await timingSafeEqual(token, expected);
 }
 
 /** Token responses can include held captures, so no shared cache may keep them. */
@@ -148,7 +167,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
 
   if (path === "/api/weeks") {
     // The upload token also lists weeks that still have held captures (scripts/local-capture/analysis/prepare.mjs).
-    if (hasUploadToken(request, env)) return json({ weeks: await listWeeks(env, true) }, 200, PRIVATE);
+    if (await hasUploadToken(request, env)) return json({ weeks: await listWeeks(env, true) }, 200, PRIVATE);
     const data = await cached(env, "cache:weeks", 300, async () => await listWeeks(env));
     return json({ weeks: data });
   }
@@ -158,7 +177,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   if (path === "/api/captures") {
     const requested = url.searchParams.get("week");
     // With the upload token: held captures too, each with `held`, for /redact-week, /release-week and prepare.mjs.
-    if (hasUploadToken(request, env)) {
+    if (await hasUploadToken(request, env)) {
       const week = requested ?? (await latestWeek(env, true));
       if (!week) return json({ week: null, label: null, captures: [] }, 200, PRIVATE);
       return json(await reviewCapturesPayload(env, week), 200, PRIVATE);
@@ -172,7 +191,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   // ?slug= releases one portal only. Clears the KV caches so every page shows them at once.
   const release = /^\/api\/weeks\/(\d{4}-\d{2}-\d{2})\/release$/.exec(path);
   if (release && request.method === "POST") {
-    const authError = requireUploadToken(request, env);
+    const authError = await requireUploadToken(request, env);
     if (authError) return authError;
     if (!(await hasHeldColumn(env))) return json({ error: "captures.held is missing: run migration 0011 first" }, 409);
     const week = release[1];
@@ -254,7 +273,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
 
   // Admin upload for one-off observations (token-gated, form-data).
   if (path === "/api/manual/upload" && request.method === "POST") {
-    const authError = requireUploadToken(request, env);
+    const authError = await requireUploadToken(request, env);
     if (authError) return authError;
 
     const form = await request.formData();
@@ -290,7 +309,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   // Admin edit of a manual snapshot (token-gated, form-data): description,
   // delete existing images (via the "keep" list), and/or add new images.
   if (path === "/api/manual/edit" && request.method === "POST") {
-    const authError = requireUploadToken(request, env);
+    const authError = await requireUploadToken(request, env);
     if (authError) return authError;
 
     const form = await request.formData();
@@ -338,11 +357,10 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
       `UPDATE manual_shots SET description=?, r2_key=?, images=? WHERE id=?`
     ).bind(description, nextKeys[0], JSON.stringify(nextKeys), id).run();
 
-    // Delete removed images from R2 (best-effort).
-    for (const k of removed) { try { await env.SHOTS.delete(k); } catch { /* ignore */ } }
-
+    // Removed images stay in R2 (CLAUDE.md "Screenshot safety": never delete a capture). GET /img/ stops serving them
+    // because no manual_shots row lists them any more (isListedManualImage in src/db.ts).
     const v = Date.now();
-    return json({ ok: true, id, description, images: nextKeys.map((k) => `/img/${k}?v=${v}`) });
+    return json({ ok: true, id, description, images: nextKeys.map((k) => `/img/${k}?v=${v}`), unlisted: removed });
   }
   // Notes feed (stored in the insights table), posted with scripts/local-capture/post-note.mjs.
   // The site's Notes view was retired on 2026-10-18 (the nav links to /changelog instead, and #notes links redirect
@@ -369,7 +387,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   }
 
   if (path === "/api/insights/upload" && request.method === "POST") {
-    const authError = requireUploadToken(request, env);
+    const authError = await requireUploadToken(request, env);
     if (authError) return authError;
 
     const form = await request.formData();
@@ -435,14 +453,15 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
 
   // Admin: one-time Meta license acceptance for the vision model. It calls Workers AI and writes KV: token-gated.
   if (path === "/api/ai/agree" && request.method === "POST") {
-    const authError = requireUploadToken(request, env);
+    const authError = await requireUploadToken(request, env);
     if (authError) return authError;
     try {
       const r = await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", { prompt: "agree" });
       await env.CACHE.put("ai:agreed", "1", { expirationTtl: 60 * 60 * 24 * 365 });
       return json({ agreed: true, result: r });
     } catch (e) {
-      return json({ agreed: false, error: String(e) }, 500);
+      console.error("[api] /api/ai/agree failed:", e);
+      return json({ agreed: false, error: "server error" }, 500);
     }
   }
 
@@ -450,7 +469,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   // Local upload: a screenshot taken on YOUR machine (real login, residential IP) is stored
   // through the same R2 -> D1 pipeline as cloud captures. Token-gated.
   if (path === "/api/upload" && request.method === "POST") {
-    const authError = requireUploadToken(request, env);
+    const authError = await requireUploadToken(request, env);
     if (authError) return authError;
 
     const body = await request
@@ -483,7 +502,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   // Guideline analysis produced locally (scripts/local-capture/analysis/publish.mjs). Token-gated.
   // Stores the plain-English summary publicly and the full JSON privately.
   if (path === "/api/analysis" && request.method === "POST") {
-    const authError = requireUploadToken(request, env);
+    const authError = await requireUploadToken(request, env);
     if (authError) return authError;
 
     const body = await request
@@ -513,7 +532,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   // An approved before/after visual (scripts/local-capture/analysis/publish.mjs --visual, src/visuals.ts). Token-gated;
   // refused while either week's capture is held, and before migration 0012.
   if (path === "/api/visual" && request.method === "POST") {
-    const authError = requireUploadToken(request, env);
+    const authError = await requireUploadToken(request, env);
     if (authError) return authError;
     const body = await request.json<VisualUpload>().catch(() => ({} as VisualUpload));
     const r = await storeVisual(env, body);
@@ -522,7 +541,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
 
   // Stored guideline JSON for one capture, for local comparison with the previous week. Token-gated.
   if (path === "/api/analysis" && request.method === "GET") {
-    const authError = requireUploadToken(request, env);
+    const authError = await requireUploadToken(request, env);
     if (authError) return authError;
 
     const slug = url.searchParams.get("slug") || "";
@@ -537,17 +556,17 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
     return json({ slug, week, analysis_version: row.analysis_version, analysis });
   }
 
-  // Which portals have a COOKIES_<SLUG> secret configured (booleans only; never leaks values).
+  // Token check only: says whether the token is valid and nothing about the server's secrets (cloud captures no
+  // longer use any per-portal secrets).
   if (path === "/api/auth/status") {
-    const portals = await listPortals(env);
-    return json({
-      portals: portals.map((p) => ({ slug: p.slug, name: p.name, hasCookies: hasCookieSecret(env, p.slug) })),
-    });
+    const authError = await requireUploadToken(request, env);
+    if (authError) return authError;
+    return json({ ok: true }, 200, PRIVATE);
   }
 
   // Captures start Browser Rendering and write R2 and D1: token-gated, like every other write.
   if (path === "/api/capture/portal" && request.method === "POST") {
-    const authError = requireUploadToken(request, env);
+    const authError = await requireUploadToken(request, env);
     if (authError) return authError;
     const body = await request
       .json<{ week?: string; slug?: string; slugs?: string[] }>()
@@ -567,7 +586,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
 
   // Admin: manually trigger a capture run for the current (or supplied) week.
   if (path === "/api/capture/run" && request.method === "POST") {
-    const authError = requireUploadToken(request, env);
+    const authError = await requireUploadToken(request, env);
     if (authError) return authError;
     const body = await request
       .json<{ week?: string; label?: string }>()
@@ -581,20 +600,46 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
   return json({ error: "not_found" }, 404);
 }
 
+/**
+ * A well-formed R2 key for GET /img/: letters, digits, ".", "_", "-" and "/" only, starting with a letter or digit,
+ * no empty or "."/".." segments, at most 512 characters. Every key the site writes (shots/, manual/, insights/,
+ * visuals/) fits.
+ */
+export function isWellFormedImageKey(key: string): boolean {
+  if (!key || key.length > 512) return false;
+  if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(key)) return false;
+  return key.split("/").every((seg) => seg !== "" && seg !== "." && seg !== "..");
+}
+
+const notFound = () => new Response("not found", { status: 404 });
+
 /** Stream a screenshot straight out of R2. */
 export async function handleImage(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  const key = decodeURIComponent(url.pathname.replace(/^\/img\//, ""));
-  if (!key) return new Response("missing key", { status: 400 });
+  let key: string;
+  try {
+    key = decodeURIComponent(url.pathname.replace(/^\/img\//, ""));
+  } catch {
+    return new Response("bad request", { status: 400 });
+  }
+  if (!isWellFormedImageKey(key)) return new Response("bad request", { status: 400 });
   // Archived copies of replaced screenshots (putKeepingOld) are private: never served, not even with the token.
-  if (key.startsWith(ARCHIVE_PREFIX)) return new Response("not found", { status: 404 });
-  // A held capture's screenshot (waiting for redaction) is only served with the upload token, and never cached.
+  if (key.startsWith(ARCHIVE_PREFIX)) return notFound();
   // A before/after visual is served only while both of its captures are public (src/visuals.ts), even with the token.
-  if (key.startsWith(VISUAL_PREFIX) && !(await isServableVisual(env, key))) return new Response("not found", { status: 404 });
-  const held = key.startsWith("shots/") && (await isHeldImage(env, key));
-  if (held && !hasUploadToken(request, env)) return new Response("not found", { status: 404 });
+  if (key.startsWith(VISUAL_PREFIX) && !(await isServableVisual(env, key))) return notFound();
+  // A manual snapshot image is served only while a manual_shots row still lists it (removed images stay in R2).
+  if (key.startsWith("manual/") && !(await isListedManualImage(env, key))) return notFound();
+  // A capture screenshot is served only when a capture row uses it: publicly when a released (not held) row does,
+  // with the upload token when only held rows do (waiting for redaction), never when no row does.
+  let held = false;
+  if (key.startsWith("shots/")) {
+    const vis = await shotVisibility(env, key);
+    if (vis === "none") return notFound();
+    held = vis === "held";
+    if (held && !(await hasUploadToken(request, env))) return notFound();
+  }
   const obj = await env.SHOTS.get(key);
-  if (!obj) return new Response("not found", { status: 404 });
+  if (!obj) return notFound();
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
   headers.set("etag", obj.httpEtag);

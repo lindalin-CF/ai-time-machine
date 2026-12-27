@@ -185,7 +185,7 @@ panel.innerHTML = `
     <div class="vp-chips" id="vpChips" role="group" aria-label="Suggested questions"></div>
   </div>
   <form class="vp-textrow" id="vpTextForm">
-    <input id="vpText" type="text" autocomplete="off" enterkeyhint="send"
+    <input id="vpText" type="text" autocomplete="off" enterkeyhint="send" maxlength="500"
            placeholder="Type a question and press Enter…" />
     <button class="vp-btn primary" type="submit" id="vpSend">Send</button>
   </form>
@@ -336,6 +336,12 @@ function ensureClient() {
   client.addEventListener("transcriptchange", (m) => { if (client === c) { noteNewMessages(m); renderTranscript(m); } });
   client.addEventListener("interimtranscript", renderInterim);
   client.addEventListener("error", (e) => showError(e || null));
+  // The server ends a call after 5 minutes (src/voice-limits.ts): stop the microphone here too and say why.
+  client.addEventListener("custommessage", (msg) => {
+    if (client !== c || !msg || msg.type !== "call_limit") return;
+    if (inCall) endCall();
+    showError(msg.message || "Calls are limited to 5 minutes.");
+  });
   client.addEventListener("mutechange", (m) => { muteBtn.textContent = m ? "Unmute" : "Mute"; });
   client.addEventListener("connectionchange", (ok) => {
     if (!ok && inCall) showError("Connection lost. Try starting the call again.");

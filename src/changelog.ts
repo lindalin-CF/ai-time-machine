@@ -15,6 +15,18 @@ export const CHANGELOG_UTC_OFFSET = "-05:00";
 /** Decisions and releases, newest first. Each time is the first commit of that change (`git log --date=iso`). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    slug: "voice-guide-limits",
+    date: "2026-12-27",
+    title: "Limits for the Voice Guide",
+    subtitle: "Talk to the library now has limits on question length, how many questions you can ask and how long a call lasts",
+    bullets: [
+      { lead: "Shorter questions", text: "A question can be up to 500 characters. Anything longer is cut before it is answered or saved." },
+      { lead: "How many and how often", text: "A conversation can have up to 30 questions, at least 2 seconds apart, and each visitor can ask up to 10 questions a minute. Over a limit, the panel says so and the question isn't sent." },
+      { lead: "Five-minute calls", text: "A call ends after 5 minutes and the microphone turns off. Start a new call to keep talking." },
+    ],
+    closing: "Open Talk to the library and ask a question. The privacy page explains how the limits work.",
+  },
+  {
     slug: "diagonal-header",
     date: "2026-12-23",
     title: "A New Homepage Header, Week by Week",

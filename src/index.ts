@@ -8,10 +8,12 @@ import { handleComparePage } from "./compare-page";
 import { handleWeeks } from "./week-page";
 import { handleHomepage } from "./homepage";
 import { handleFacts } from "./facts-page";
-import { isVoiceRoomPath } from "./voice-room";
+import { isVoiceRoomPath, isAllowedVoiceOrigin } from "./voice-room";
 import { expireLegacyRoom } from "./voice";
 import { QUESTION_LOG_CRON, purgeOldQuestions, withQuestionLogPermission } from "./question-log";
 import { canonicalRedirect, noindexOnWorkersDev } from "./host";
+import { withSecurityHeaders } from "./security-headers";
+import { rateKeyFor, withVoiceRateKey } from "./voice-limits";
 
 // Export the Workflow class so the runtime can find it (class_name in wrangler.jsonc).
 export { CaptureWorkflow } from "./workflow";
@@ -25,9 +27,18 @@ async function route(request: Request, url: URL, env: Env, ctx: ExecutionContext
     if (url.pathname.startsWith("/agents/")) {
       // Only per-tab rooms (src/voice-room.ts); a shared room name would mix visitors' conversations.
       if (!isVoiceRoomPath(url.pathname)) return new Response("not found", { status: 404 });
+      // Only our own pages (and localhost) may open the voice guide's WebSocket.
+      if (!isAllowedVoiceOrigin(request)) return new Response("forbidden", { status: 403 });
+      // At most 10 new voice connections a minute per visitor (src/voice-limits.ts; Cloudflare keeps the counter).
+      const upgrade = (request.headers.get("upgrade") ?? "").toLowerCase() === "websocket";
+      const rateKey = await rateKeyFor(request);
+      if (upgrade && env.VOICE_CONNECTIONS && !(await env.VOICE_CONNECTIONS.limit({ key: rateKey })).success) {
+        return new Response("too many voice connections, try again in a minute", { status: 429, headers: { "retry-after": "60" } });
+      }
       ctx.waitUntil(expireLegacyRoom(env).catch((err) => console.error("[voice] legacy room expiry failed:", err)));
       // The Durable Object logs questions only when the Worker says analytics are allowed (src/question-log.ts).
-      const routed = await routeAgentRequest(withQuestionLogPermission(request), env);
+      // The rate key (a hash of the IP address) goes with the request for the per-visitor question limit.
+      const routed = await routeAgentRequest(await withVoiceRateKey(withQuestionLogPermission(request)), env);
       if (routed) return routed;
     }
     if (url.pathname.startsWith("/api/")) return await handleApi(request, env, ctx);
@@ -47,9 +58,11 @@ async function route(request: Request, url: URL, env: Env, ctx: ExecutionContext
     if (url.pathname === "/llms-full.txt") return await handleLlmsFullTxt(request, env);
     if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) return await handleHomepage(request, env);
   } catch (err) {
-    return new Response(JSON.stringify({ error: String(err) }), {
+    // Details go to the Worker logs only; the visitor gets a generic message.
+    console.error(`[route] ${request.method} ${url.pathname} failed:`, err);
+    return new Response(JSON.stringify({ error: "server error" }), {
       status: 500,
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json; charset=utf-8" },
     });
   }
   // Static assets (KUMO gallery). run_worker_first only routes the paths above here,
@@ -63,8 +76,9 @@ export default {
     const url = new URL(request.url);
     // www → the bare domain, before anything else (src/host.ts).
     const redirect = canonicalRedirect(url);
-    if (redirect) return redirect;
-    return noindexOnWorkersDev(url, await route(request, url, env, ctx));
+    if (redirect) return withSecurityHeaders(redirect);
+    // Security headers on every Worker response, static files served through ASSETS included (src/security-headers.ts).
+    return withSecurityHeaders(noindexOnWorkersDev(url, await route(request, url, env, ctx)));
   },
 
   // ---- Cron: daily question-log retention (03:30 UTC) only. No cron starts a capture: every week is

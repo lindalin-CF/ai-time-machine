@@ -174,7 +174,8 @@ Every week, in this order (run the slash commands in Claude Code, with
 Requests with `Authorization: Bearer $UPLOAD_TOKEN` see held captures
 (`/api/captures?week=…`, `/api/weeks`, `/img/…`); the scripts send it
 themselves and never print it. Cloud captures started by hand through the token-gated
-`/api/capture/*` endpoints (logged out, desktop) are never held. No cron starts a capture.
+`/api/capture/*` endpoints (logged out, no cookies) are held too, until `/release-week`.
+No cron starts a capture.
 
 ---
 
@@ -197,7 +198,7 @@ No cron starts a capture: every week is captured locally with
 `wrangler.jsonc` is `30 3 * * *`, which deletes voice-guide questions older than
 360 days.
 
-A cloud capture (logged out, desktop only, public at once) still runs only when
+A cloud capture (logged out, desktop only, held until `/release-week`) still runs only when
 you call `POST /api/capture/run` or `POST /api/capture/portal` yourself with the
 upload token.
 

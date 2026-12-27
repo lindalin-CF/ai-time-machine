@@ -242,11 +242,18 @@ describe('which captures are held', () => {
     expect((await json(api(`/api/captures?week=${OLD}`))).captures.map((c: { slug: string }) => c.slug)).toEqual(['chatgpt']);
   });
 
-  it('cron (cloud) captures are never held, and never release a held one', async () => {
+  it('cloud captures are held like local uploads, and never release a held one', async () => {
     const grok = (await getPortal(t.env, 'grok'))!;
+    const latestBefore = (await json(api('/api/captures'))).week;
     await storeCapture(t.env, '2026-11-09', grok, new Uint8Array(200).fill(3), 'cloud');
-    expect(held('grok-2026-11-09')).toBe(0);
-    expect((await json(api('/api/captures'))).week).toBe('2026-11-09');
+    expect(held('grok-2026-11-09')).toBe(1);
+    // The held cloud week does not become the latest week, and its screenshot is token-only.
+    expect((await json(api('/api/captures'))).week).toBe(latestBefore);
+    expect((await handleImage(req('/img/shots/2026-11-09/grok.png'), t.env)).status).toBe(404);
+    expect((await handleImage(req('/img/shots/2026-11-09/grok.png', { headers: TOKEN }), t.env)).status).toBe(200);
+    // A cloud mobile shot is held too.
+    await storeCapture(t.env, '2026-11-23', grok, new Uint8Array(200).fill(5), 'cloud', 'mobile');
+    expect(held('grok-2026-11-23')).toBe(1);
     // A cloud capture landing on a held row (for example a held mobile-only upload) keeps it held.
     await upload({ week: '2026-11-16', variant: 'mobile' });
     await storeCapture(t.env, '2026-11-16', grok, new Uint8Array(200).fill(4), 'cloud');
