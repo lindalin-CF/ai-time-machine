@@ -171,13 +171,13 @@ describe('compareFindings menu items (N1)', () => {
     expect(lines.some((l: string) => /Tasks|Scheduled/.test(l))).toBe(false);
   });
 
-  it('states icon-only changes as icon buttons', () => {
+  it('states icon-only changes as unlabelled icons', () => {
     const b = card('Oct 5', '2026-10-05', { navItems: OCT5, ...changes('2026-09-28',
       { change: 'added', previous: null, current: 'slider icon', region: 'input area', icon: true },
       { change: 'removed', previous: 'clock icon', current: null, region: 'sidebar', icon: true }) });
     expect(compareFindings(sep28, b).slice(0, 2)).toEqual([
-      'An icon button (slider icon) now appears in the message box.',
-      'An icon button (clock icon) no longer appears in the side menu.',
+      'A new unlabelled icon (slider icon) was added to the message box.',
+      'An unlabelled icon (clock icon) no longer appears in the side menu.',
     ]);
   });
 

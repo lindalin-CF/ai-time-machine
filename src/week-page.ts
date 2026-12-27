@@ -45,14 +45,19 @@ function notFound(request: Request): Response {
   return new Response(html, { status: 404, headers: { ...HTML_HEADERS, "cache-control": PRIVATE_HTML_CACHE } });
 }
 
-/** Menu changes, then layout changes, each as a list under a small heading (DigestPortal in src/weeks.ts). */
+/** Menu changes, then layout changes, then seasonal effects, each as a list under a small heading (DigestPortal in src/weeks.ts). */
 function changeGroups(p: WeekDigest["changed"][number]): { title: string; items: string[] }[] {
   return [
     { title: "Menu changes", items: p.changes.map((c) => c.phrase) },
     // Digests cached before layout changes were added have no `layout`.
     { title: "Layout changes", items: p.layout ?? [] },
+    // Labelled "Seasonal, may be temporary:" (src/nav-changes.ts); not counted as a lasting change.
+    { title: "Seasonal effects", items: p.seasonal ?? [] },
   ].filter((g) => g.items.length);
 }
+
+/** Seasonal effects of portals without lasting changes this week: one line each, like the plan-change notes. */
+const seasonalOnly = (d: WeekDigest) => (d.seasonal ?? []).filter((s) => !d.changed.some((p) => p.slug === s.slug));
 
 /** A thumbnail beside each changed portal's changes (stacked on phones), and the week links. */
 const WEEK_PAGE_HEAD = `  <style>
@@ -141,6 +146,7 @@ ${g.items.map((x) => `            <li>${esc(x)}</li>`).join("\n")}
 `).join("")}${s.visual ? `          ${visualFigure(s.visual, s.portal.name, "wk-visual")}\n` : ""}          <p class="wk-links"><a href="${esc(s.weekly)}">${esc(s.portal.name)}, week of ${esc(weekShort(week))}</a><a href="${esc(s.compare)}" aria-label="See ${esc(s.portal.name)} this week vs last week">See this week vs last week</a></p>
         </div>
       </section>`).join("\n");
+  const seasonalHtml = seasonalOnly(d).map((s) => `      <p class="wk-plan"><a href="/portals/${esc(s.slug)}/${esc(week)}">${esc(s.name)}</a>: ${esc(s.phrases.join("; "))}</p>\n`).join("");
   const planHtml = (d.planChanged ?? []).map((p) => `      <p class="wk-plan"><a href="/portals/${esc(p.slug)}/${esc(week)}">${esc(p.name)}</a>: ${esc(PLAN_CHANGE_NOTE)}</p>\n`).join("");
   const unchangedHtml = unchanged.length
     ? `      <p class="wk-unchanged">No recorded changes: ${unchanged.map((p) => `<a href="/portals/${esc(p.slug)}/${esc(week)}">${esc(p.name)}</a>`).join(", ")}.</p>\n`
@@ -151,7 +157,7 @@ ${g.items.map((x) => `            <li>${esc(x)}</li>`).join("\n")}
       <p class="meta">Weekly digest &middot; ${esc(weekLine(d))}</p>
       <p class="wk-summary">${esc(summary)}</p>
       <nav class="weeknav" aria-label="Weekly digests">${navLinks.join(" ")}</nav>
-${sectionsHtml ? `${sectionsHtml}\n` : ""}${planHtml}${unchangedHtml}      <p class="method"><a href="/changes">Every menu change</a> &middot; <a href="/how-we-analyze">How the analysis is made</a></p>
+${sectionsHtml ? `${sectionsHtml}\n` : ""}${seasonalHtml}${planHtml}${unchangedHtml}      <p class="method"><a href="/changes">Every menu change</a> &middot; <a href="/how-we-analyze">How the analysis is made</a></p>
     </main>`;
 
   const first = sections.find((s) => s.shot)?.shot;
@@ -277,6 +283,7 @@ function weekMarkdown(o: {
       ...(s.visual ? [`- Before and after (${s.visual.alt}): ${ORIGIN}${visualUrl(s.visual)}`] : []),
       "",
     ]),
+    ...seasonalOnly(o.d).flatMap((s) => [`${s.name}: ${s.phrases.join("; ")}`, ""]),
     ...(o.d.planChanged ?? []).flatMap((p) => [`${p.name}: ${PLAN_CHANGE_NOTE}`, ""]),
     ...(o.unchanged.length ? [`No recorded changes: ${o.unchanged.map((p) => p.name).join(", ")}.`, ""] : []),
   ].join("\n");

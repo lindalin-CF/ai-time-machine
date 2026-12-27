@@ -78,7 +78,7 @@ describe('/changes', () => {
     const items = [...html.matchAll(/<li><a href="([^"]+)">([^<]+)<\/a><\/li>/g)].map((m) => [m[1], m[2]]);
     expect(items).toEqual([
       ['/portals/chatgpt/2026-10-05', 'Week of October 5, 2026 — ChatGPT: the Scheduled item in the side menu is now labeled Tasks.'],
-      ['/portals/poe/2026-10-05', 'Week of October 5, 2026 — Poe: an icon button (slider icon) now appears in the message box.'],
+      ['/portals/poe/2026-10-05', 'Week of October 5, 2026 — Poe: a new unlabelled icon (slider icon) was added to the message box.'],
     ]);
     for (const leak of LEAKS) expect(html).not.toContain(leak);
   });
@@ -206,7 +206,7 @@ describe('Markdown portal pages', () => {
     const text = await res.text();
     expect(text).toContain('- Week: week of October 5, 2026 (2026-10-05)');
     expect(text).toContain('- In the message box: an icon button (slider icon)');
-    expect(text).toContain('- An icon button (slider icon) now appears in the message box.');
+    expect(text).toContain('- A new unlabelled icon (slider icon) was added to the message box.');
   });
 
   it('says when there is no menu data or comparison', async () => {
@@ -428,8 +428,8 @@ describe('portal hub search wording', () => {
     expect(c('renamed', 'Scheduled', 'Tasks')).toBe('Scheduled renamed to Tasks');
     expect(c('added', null, 'Create')).toBe('Create added to the side menu');
     expect(c('removed', 'Upgrade', null, 'top bar')).toBe('Upgrade removed from the bar across the top');
-    expect(c('added', null, 'slider icon', 'input area', true)).toBe('Icon button (slider icon) added to the message box');
-    expect(c('removed', 'clock icon', null, 'top bar', true)).toBe('Icon button (clock icon) removed from the bar across the top');
+    expect(c('added', null, 'slider icon', 'input area', true)).toBe('A new unlabelled icon (slider icon) added to the message box');
+    expect(c('removed', 'clock icon', null, 'top bar', true)).toBe('Unlabelled icon (clock icon) removed from the bar across the top');
     expect(c('icon_changed', 'bubble-clock icon', 'dashed bubble icon', 'top bar')).toBe('Button icon in the bar across the top changed (bubble-clock icon → dashed bubble icon)');
   });
 });
